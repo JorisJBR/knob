@@ -19,7 +19,12 @@ text_sensor:
 
 http_request:
   id: camera_http_request
-  timeout: 1s
+  timeout: 5s
+
+interval:
+  - interval: 5s
+    then:
+      - script.execute: refresh_camera
 
 image:
   - platform: online_image
@@ -28,19 +33,19 @@ image:
     url: ${camera_snapshot_url}
     format: JPEG
     type: RGB565
-    update_interval: 1s
+    update_interval: never
     request_headers:
       Authorization: !lambda 'return id(camera_auth_header).empty() ? std::string("") : std::string("Bearer ") + id(camera_auth_header);'
     on_download_finished:
       - lambda: |-
           id(camera_last_refresh) = "Snapshot ready";
-          lv_obj_add_flag(id(lbl_camera_status), LV_OBJ_FLAG_HIDDEN);
+          lv_obj_set_hidden(id(lbl_camera_status), true);
       - lvgl.widget.redraw: img_camera_snapshot
     on_error:
       - lambda: |-
           id(camera_last_refresh) = "Snapshot unavailable";
           lv_label_set_text(id(lbl_camera_status), "Snapshot unavailable");
-          lv_obj_clear_flag(id(lbl_camera_status), LV_OBJ_FLAG_HIDDEN);
+          lv_obj_set_hidden(id(lbl_camera_status), false);
       - lvgl.widget.redraw: img_camera_snapshot
 
 script:
@@ -52,18 +57,26 @@ script:
       - lvgl.page.show:
           id: page_camera
           animation: MOVE_LEFT
-      - lvgl.label.update:
-          id: lbl_camera_status
-          text: "Loading snapshot"
-      - online_image.set_url:
-          id: camera_snapshot
-          url: ${camera_snapshot_url}
-          update: true
+      - script.execute: refresh_camera
 
   - id: close_camera
     then:
       - globals.set: {id: in_camera, value: 'false'}
       - script.execute: open_menu
+
+  - id: refresh_camera
+    then:
+      - if:
+          condition:
+            lambda: 'return id(in_camera);'
+          then:
+            - lvgl.label.update:
+                id: lbl_camera_status
+                text: "Refreshing snapshot"
+            - online_image.set_url:
+                id: camera_snapshot
+                url: ${camera_snapshot_url}
+                update: true
 
 lvgl:
   pages:
@@ -71,6 +84,8 @@ lvgl:
       bg_color: col_bg
       bg_opa: COVER
       scrollbar_mode: "OFF"
+      on_unload:
+        - globals.set: {id: in_camera, value: 'false'}      
       widgets:
         - obj:
             align: CENTER

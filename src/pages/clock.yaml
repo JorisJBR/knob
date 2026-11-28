@@ -420,6 +420,8 @@ lvgl:
               screen_width >= 400 ? id(font_clock) : id(font_l),
               0
             );
+      on_unload:
+        - globals.set: {id: in_clock, value: 'false'}
       widgets:
         - arc:
             id: arc_seconds
