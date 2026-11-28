@@ -410,6 +410,8 @@ lvgl:
       scrollbar_mode: "OFF"
       on_load:
         - script.execute: refresh_air
+      on_unload:
+        - globals.set: {id: in_air, value: 'false'}
       widgets:
         - obj:
             align: TOP_LEFT

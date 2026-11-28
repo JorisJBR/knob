@@ -305,6 +305,8 @@ lvgl:
       bg_color: col_bg
       bg_opa: COVER
       scrollbar_mode: "OFF"
+      on_unload:
+        - globals.set: {id: in_weather, value: 'false'}      
       widgets:
         - label:
             align: TOP_MID

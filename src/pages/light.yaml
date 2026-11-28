@@ -392,6 +392,8 @@ lvgl:
       on_load:
         - lambda: lv_obj_clear_flag(lv_scr_act(), LV_OBJ_FLAG_SCROLLABLE);
         - script.execute: refresh_light_arc
+      on_unload:
+        - globals.set: {id: in_light, value: 'false'}      
       widgets:
         - obj:
             align: CENTER

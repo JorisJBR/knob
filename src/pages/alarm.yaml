@@ -112,14 +112,13 @@ interval:
     then:
       - if: 
           condition: 
-            - lambda: 'return id(alarm_state) == "triggered" || id(alarm_state) === "pending" || id(alarm_state) === "arming";'
+            - lambda: 'return id(alarm_state) == "triggered" || id(alarm_state) == "pending" || id(alarm_state) == "arming";'
           then:
             - lambda: |-
                 id(alarm_blink) = !id(alarm_blink);
                 lv_opa_t opa = id(alarm_blink) ? LV_OPA_COVER : LV_OPA_30;
                 lv_obj_set_style_text_opa(id(lbl_alarm_state_icon), opa, LV_PART_MAIN);
                 lv_obj_set_style_text_opa(id(lbl_alarm_state), opa, LV_PART_MAIN);
-                // id(refresh_alarm_state).execute();
 
 script:
   - id: refresh_alarm_state
@@ -450,6 +449,8 @@ lvgl:
       bg_color: col_alarm_bg
       bg_opa: COVER
       scrollbar_mode: "OFF"
+      on_unload:
+        - globals.set: {id: in_alarm, value: 'false'}
       widgets:
         - label:
             align: TOP_MID

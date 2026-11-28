@@ -136,16 +136,16 @@ script:
     then:
       - if:
           condition:
-            lambda: 'return id(in_alarm) && !id(button_debounce);'
-          then:
-            - globals.set: {id: button_debounce, value: 'true'}
-            - script.execute: alarm_confirm_selection
-      - if:
-          condition:
             lambda: 'return id(in_menu) && !id(button_debounce);'
           then:
             - globals.set: {id: button_debounce, value: 'true'}
             - script.execute: menu_confirm
+      - if:
+          condition:
+            lambda: 'return id(in_alarm) && !id(button_debounce);'
+          then:
+            - globals.set: {id: button_debounce, value: 'true'}
+            - script.execute: alarm_confirm_selection
       - if:
           condition:
             lambda: 'return id(in_light) && !id(in_menu) && !id(button_debounce);'
