@@ -595,7 +595,7 @@ script:
           }
 
           // Hide the old arrow indicator (no longer needed with triangle dots)
-          lv_obj_add_flag(id(menu_arrow), LV_OBJ_FLAG_HIDDEN);
+          lv_obj_set_hidden(id(menu_arrow), true);
 
 lvgl:
   pages:
