@@ -1,0 +1,46 @@
+globals:
+  - id: in_notification
+    type: bool
+    initial_value: 'false'
+
+text:
+  - platform: template
+    name: "Notification Text"
+    id: notification_text
+    icon: "mdi:message-text"
+    mode: text
+    optimistic: true
+    restore_value: true # Keeps the last message if the screen reboots
+    initial_value: ""
+    on_value:
+      then:
+        - if:
+            condition: 
+                lambda: 'return x != "";'
+            then:
+                - lvgl.label.update:
+                    id: notification_label
+                    text: !lambda 'return x;'
+                # Optional: Jump straight to the notification page when updated
+                - lvgl.page.show: page_notification
+                - lvgl.resume:
+
+lvgl:
+  pages:
+    - id: page_notification
+      bg_color: col_bg
+      bg_opa: COVER
+      scrollbar_mode: "OFF"
+      on_load:
+        - globals.set: {id: in_notification, value: 'true'}      
+      on_unload:
+        - globals.set: {id: in_notification, value: 'false'}      
+      widgets:
+        - label:
+            id: notification_label
+            align: CENTER
+            width: 340          # Forces text to wrap before hitting the round edges
+            long_mode: WRAP     # Wraps words onto new lines
+            text_align: CENTER  # Centers each wrapped line horizontally
+            text_font: font_l
+            text_color: col_text_lbl

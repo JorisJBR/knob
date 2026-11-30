@@ -10,6 +10,7 @@ packages:
   weather_page:  !include src/pages/weather.yaml
   camera_page:   !include src/pages/camera.yaml
   energy_page:   !include src/pages/energy.yaml
+  notification_page:   !include src/pages/notification.yaml
 
 # Change these to match your Home Assistant instance before flashing.
 substitutions:
@@ -103,7 +104,6 @@ api:
 
 ota:
   - platform: esphome
-    password: !secret ota_password
 
 wifi:
   ssid: !secret wifi_ssid
