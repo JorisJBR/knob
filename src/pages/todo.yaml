@@ -301,7 +301,7 @@ lvgl:
       bg_opa: COVER
       scrollbar_mode: "OFF"
       on_load:
-        - lambda: lv_obj_clear_flag(lv_scr_act(), LV_OBJ_FLAG_SCROLLABLE);
+        - lambda: lv_obj_set_scrollable(lv_scr_act(), false);
         - script.execute: refresh_todo
       on_unload:
         - globals.set: {id: in_todo, value: 'false'}        

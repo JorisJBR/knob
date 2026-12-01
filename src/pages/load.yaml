@@ -66,9 +66,9 @@ script:
     then:
       - lambda: |-
           if (id(ha_connected)) {
-            lv_obj_add_flag(id(obj_spinner),  LV_OBJ_FLAG_HIDDEN);
-            lv_obj_add_flag(id(obj_dots),     LV_OBJ_FLAG_HIDDEN);
-            lv_obj_clear_flag(id(obj_bar_wrap), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(id(obj_spinner),  true);
+            lv_obj_set_hidden(id(obj_dots),     true);
+            lv_obj_set_hidden(id(obj_bar_wrap), false);
             id(start_sync_animation).execute();
           }
 

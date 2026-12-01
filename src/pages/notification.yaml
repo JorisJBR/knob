@@ -10,7 +10,6 @@ text:
     icon: "mdi:message-text"
     mode: text
     optimistic: true
-    restore_value: true # Keeps the last message if the screen reboots
     initial_value: ""
     on_value:
       then:

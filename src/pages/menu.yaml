@@ -207,7 +207,7 @@ script:
                   int from_dot = id(menu_sel);
                   int to_dot = ((from_dot - 1) % ITEM_N + ITEM_N) % ITEM_N;
                   int arrow_y = (int)(dot_offsets[from_dot] + (dot_offsets[to_dot] - dot_offsets[from_dot]) * phase);
-                  lv_obj_add_flag(id(menu_arrow), LV_OBJ_FLAG_HIDDEN);
+                  lv_obj_set_hidden(id(menu_arrow), true);
                 });
                 lv_anim_set_ready_cb(&a, [](lv_anim_t * anim) {
                   int n = 9;
@@ -331,7 +331,7 @@ script:
                   int from_dot = id(menu_sel);
                   int to_dot = (from_dot + 1) % ITEM_N;
                   int arrow_y = (int)(dot_offsets[from_dot] + (dot_offsets[to_dot] - dot_offsets[from_dot]) * phase);
-                  lv_obj_add_flag(id(menu_arrow), LV_OBJ_FLAG_HIDDEN);
+                  lv_obj_set_hidden(id(menu_arrow), true);
                 });
                 lv_anim_set_ready_cb(&a, [](lv_anim_t * anim) {
                   id(menu_sel) = (id(menu_sel) + 1) % 9;

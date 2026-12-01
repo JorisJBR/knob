@@ -84,7 +84,6 @@ script:
           id: page_clock
           animation: MOVE_LEFT
       - script.execute: wake_clock
-      - script.execute: update_date
 
   - id: update_date
     then:
@@ -127,18 +126,20 @@ script:
             id(timer_remaining) = 0;
             id(timer_total) = 0;
           }
-          lv_obj_add_flag(id(arc_seconds), LV_OBJ_FLAG_HIDDEN);
-          lv_obj_add_flag(id(lbl_clock_date), LV_OBJ_FLAG_HIDDEN);
+          lv_obj_set_hidden(id(arc_seconds), true);
+          lv_obj_set_hidden(id(lbl_clock_date), true);
 
       - lvgl.page.show: page_clock
       - script.execute: update_clock
 
   - id: wake_clock
     then:
-      - lambda: 'lv_obj_clear_flag(id(arc_seconds), LV_OBJ_FLAG_HIDDEN);'
-      - lambda: 'lv_obj_clear_flag(id(lbl_clock_date), LV_OBJ_FLAG_HIDDEN);'
+      - lambda: 'lv_obj_set_hidden(id(arc_seconds), false);'
+      - lambda: 'lv_obj_set_hidden(id(lbl_clock_date), false);'
       - script.execute: update_clock
-      - script.execute: refresh_clock_timer
+      - light.turn_on:
+          id: display_backlight
+          brightness: 100%
 
   - id: close_clock
     then:
@@ -162,59 +163,41 @@ script:
   - id: refresh_clock_timer
     then:
       - lambda: |-
-          if (id(timer_running) && id(timer_remaining) > 0) {
+          // No timer set
+          if (!id(timer_running) && !id(timer_done) &&
+              id(timer_total) <= 0 && id(timer_remaining) <= 0) {
+            lv_obj_set_hidden(id(lbl_clock_timer), true);
+            lv_arc_set_range(id(arc_timer_progress), 0, 3600);
+            lv_arc_set_value(id(arc_timer_progress), 0);
+            return;
+          }
+          //Timer running
+          else if (id(timer_running) && id(timer_remaining) > 0) {
               id(timer_remaining)--;
             if (id(timer_remaining) <= 0) {
               id(timer_remaining) = 0;
               id(timer_running) = false;
               id(timer_done) = true;
               id(timer_blink) = true;
+              id(wake_clock).execute();
             }
           }
+          //Timer finished
           else if (id(timer_done)) {
             id(timer_blink) = !id(timer_blink);
-
-            lv_opa_t opa =
-              id(timer_blink) ? LV_OPA_COVER : LV_OPA_30;
+            lv_opa_t opa = id(timer_blink) ? LV_OPA_COVER : LV_OPA_30;
 
             // Label red + blinking
-            lv_obj_set_style_text_color(
-              id(lbl_clock_timer),
-              lv_color_hex(0xFF0000),
-              LV_PART_MAIN
-            );
-
-            lv_obj_set_style_text_opa(
-              id(lbl_clock_timer),
-              opa,
-              LV_PART_MAIN
-            );
+            lv_obj_set_style_text_color(id(lbl_clock_timer), lv_color_hex(0xFF0000), LV_PART_MAIN);
+            lv_obj_set_style_text_opa(id(lbl_clock_timer), opa, LV_PART_MAIN);
 
             // Arc red + blinking
-            lv_obj_set_style_arc_color(
-              id(arc_timer_progress),
-              lv_color_hex(0xFF0000),
-              LV_PART_INDICATOR
-            );
-
-            lv_obj_set_style_arc_opa(
-              id(arc_timer_progress),
-              opa,
-              LV_PART_INDICATOR
-            );
+            lv_obj_set_style_arc_color(id(arc_timer_progress), lv_color_hex(0xFF0000), LV_PART_INDICATOR);
+            lv_obj_set_style_arc_opa(id(arc_timer_progress), opa, LV_PART_INDICATOR);
           }
 
-          // Nothing configured yet
-          if (!id(timer_running) && !id(timer_done) &&
-              id(timer_total) <= 0 && id(timer_remaining) <= 0) {
-            lv_obj_add_flag(id(lbl_clock_timer), LV_OBJ_FLAG_HIDDEN);
-
-            lv_arc_set_range(id(arc_timer_progress), 0, 3600);
-            lv_arc_set_value(id(arc_timer_progress), 0);
-            return;
-          }
-
-          lv_obj_clear_flag(id(lbl_clock_timer), LV_OBJ_FLAG_HIDDEN);
+          // Timer active
+          lv_obj_set_hidden(id(lbl_clock_timer), false);
 
           const int arc_max = 3600;
 
@@ -229,7 +212,6 @@ script:
 
           // Full 360-degree timer arc
           lv_arc_set_bg_angles(id(arc_timer_progress), 0, 360);
-
           lv_arc_set_range(id(arc_timer_progress), 0, arc_max);
           lv_arc_set_value(id(arc_timer_progress), seconds);
 
@@ -261,7 +243,7 @@ script:
               );
             }
           }
-
+          id(timer_sensor).publish_state(id(timer_remaining));
           lv_label_set_text(id(lbl_clock_timer), buf);
 
   - id: timer_toggle
@@ -279,30 +261,12 @@ script:
             id(timer_remaining) = 0;
             id(timer_unit) = -1;
             // Restore normal opacity
-            lv_obj_set_style_text_opa(
-              id(lbl_clock_timer),
-              LV_OPA_COVER,
-              LV_PART_MAIN
-            );
-
-            lv_obj_set_style_arc_opa(
-              id(arc_timer_progress),
-              LV_OPA_COVER,
-              LV_PART_INDICATOR
-            );
+            lv_obj_set_style_text_opa(id(lbl_clock_timer), LV_OPA_COVER, LV_PART_MAIN);
+            lv_obj_set_style_arc_opa(id(arc_timer_progress), LV_OPA_COVER, LV_PART_INDICATOR);
 
             // Restore your normal colours here
-            lv_obj_set_style_text_color(
-              id(lbl_clock_timer),
-              lv_color_hex(0xFFFFFF),
-              LV_PART_MAIN
-            );
-
-            lv_obj_set_style_arc_color(
-              id(arc_timer_progress),
-              lv_color_hex(0xFFFFFF),
-              LV_PART_INDICATOR
-            );
+            lv_obj_set_style_text_color(id(lbl_clock_timer), lv_color_hex(0xFFFFFF), LV_PART_MAIN);
+            lv_obj_set_style_arc_color(id(arc_timer_progress), lv_color_hex(0xFFFFFF), LV_PART_INDICATOR);
           } else if (id(timer_running)) {
             // Pause. Keep timer_remaining exactly where it is.
             id(timer_running) = false;
@@ -311,7 +275,6 @@ script:
                     id(timer_remaining) < id(timer_total)) {
             // Resume an already-started timer.
             id(timer_running) = true;
-
           } else {
             // Start a new timer from the encoder setting.
             int total = id(timer_set_h) * 3600
@@ -395,16 +358,6 @@ script:
           id(timer_remaining) = total;
 
       - script.execute: refresh_clock_timer
-time:
-  - platform: homeassistant
-    id: ha_time
-    on_time:
-      - seconds: /1
-        then:
-          - script.execute: update_clock
-    on_time_sync:
-      then:
-        - script.execute: update_clock
 
 lvgl:
   pages:
