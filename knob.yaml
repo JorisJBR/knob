@@ -1,4 +1,5 @@
 packages:
+  device: !include src/hardware/crowpanel_rotary_2_1.yaml
   load_page:   !include src/pages/load.yaml
   clock_page:  !include src/pages/clock.yaml
   light_page:  !include src/pages/light.yaml
@@ -24,7 +25,6 @@ substitutions:
   camera_entity: camera.deurbel_vloeiend
   camera_auth_header: !secret camera_auth
   camera_snapshot_url: http://homeassistant.local:8123/api/camera_proxy/${camera_entity}
-  calendar_entities: calendar.jorisjbr_gmail_com,calendar.werk_joris,calendar.gezin,calendar.ess_shifts,calendar.dar_afvalkalender,calendar.parcel,calendar.formula_1
   energy_price_entity: sensor.zonneplan_herveld_current_electricity_tariff
   energy_usage_entity: sensor.energy_grid_electricity_meter_energieverbruik_electricity_meter_energieproductie_net_power
   energy_currency: "€"
@@ -34,48 +34,13 @@ substitutions:
 esphome:
   name: knob
   friendly_name: Knob
-  # includes:
-  #   - src/pages/pages.h
-  platformio_options:
-    build_flags: "-DBOARD_HAS_PSRAM"
-    board_build.esp-idf.memory_type: qio_opi
-    board_build.flash_mode: dio
   on_boot:
-  # Bring up panel power before toggling RESET, then small delays. Based on Elecrow sample code, though colors are off
-    - priority: 800
-      then:
-        - output.turn_on: lcd_power
-        - output.turn_on: display_reset
-        - delay: 100ms
-        - output.turn_off: display_reset
-        - delay: 100ms
-        - output.turn_on: tp_reset
-        - delay: 100ms
-        - output.turn_off: tp_reset
-        - delay: 120ms
-        - output.turn_on: tp_reset
-        - delay: 120ms
-        - output.turn_on: tp_intr
     - priority: -100
       then:
         - light.turn_on:
             id: display_backlight
             brightness: 100%
         - script.execute: update_loading_page
-
-# Hardware specific
-esp32:
-  board: esp32-s3-devkitc-1
-  framework:
-    version: latest
-    type: esp-idf
-    sdkconfig_options:
-      CONFIG_ESP32S3_DEFAULT_CPU_FREQ_240: y
-      CONFIG_ESP32S3_DATA_CACHE_64KB: y
-      CONFIG_SPIRAM_FETCH_INSTRUCTIONS: y
-      CONFIG_SPIRAM_RODATA: y
-
-# Enable logging
 logger:
   level: INFO
 
@@ -144,7 +109,7 @@ lvgl:
     then:
       - lvgl.resume:
   on_idle:
-    - timeout: 30s
+    - timeout: 60s
       then:
         - if:
             condition:
@@ -154,232 +119,54 @@ lvgl:
               - light.turn_on:
                   id: display_backlight
                   brightness: 50%
+
+    - timeout: 300s
+      then:
+        - if:
+            condition:
+              lambda: 'return id(sleep_start_time).current_option().str() != "None" && id(sleep_end_time).current_option().str() != "None";'
+            then:
+              - lambda: |-
+                  // Parse hour and minute from string
+                  int start_hour = atoi(id(sleep_start_time).current_option().str().substr(0, 2).c_str());
+                  int end_hour = atoi(id(sleep_end_time).current_option().str().substr(0, 2).c_str());
+                  // Get current time from ESPHome's DateTime object
+                  auto now = id(ha_time).now();
+                  int current_hour = now.hour;
+                  // Compare
+                  if (start_hour < end_hour && (current_hour >= start_hour && current_hour < end_hour)) {
+                      id(display_backlight).turn_off();
+                  } else if (current_hour >= start_hour || current_hour < end_hour){
+                      // Range crosses midnight
+                      id(display_backlight).turn_off();
+                  }
   on_pause:
     then:
         - light.turn_off: display_backlight
   on_resume: 
     then:
       - script.execute: wake_clock
-      - light.turn_on:
-          id: display_backlight
-          brightness: 100%
-      - lvgl.widget.redraw:
 
-i2c:
-  - id: internal_i2c
-    sda: GPIO38
-    scl: GPIO39
-    scan: true
+# Home assistant entities
+time:
+  - platform: homeassistant
+    id: ha_time
+    on_time:
+      - seconds: /1
+        then:
+          - script.execute: update_clock
+    on_time_sync:
+      then:
+        - script.execute: update_date
 
-psram:
-  mode: octal
-  speed: 80MHz
-
-pcf8574:
-  - id: pcf
-    address: 0x21
-
-# Map PCF8574 pins:
-# P0: Touch reset (output)
-# P2: Touch interrupt (input)
-# P3: LCD power (output)
-# P4: LCD reset (output)
-# P5: Encoder button (input pull-up)
-# (P1, P6, P7 unused here)
-output:
-  - platform: ledc
-    pin: 6
-    id: backlight_output
-    frequency: 19531Hz
-  - platform: gpio
-    id: lcd_power
-    pin:
-      pcf8574: pcf
-      number: 3
-      mode:
-        output: true
-    inverted: false
-  - platform: gpio
-    id: tp_reset
-    pin:
-      pcf8574: pcf
-      number: 0
-      mode:
-        output: true
-  - platform: gpio
-    id: display_reset
-    pin:
-      pcf8574: pcf
-      number: 4
-      mode:
-        output: true
-    inverted: true
-  - platform: gpio
-    id: tp_intr
-    pin:
-      pcf8574: pcf
-      number: 2
-      mode:
-        output: true
-
-spi:
-    id: spi_bus
-    clk_pin: 2
-    mosi_pin: 1
-
-
-# Display driver configuration
-display:
-  - platform: st7701s                 # ST7701S display controller driver
-    id: round_display                    # Unique ID for display
-    update_interval: 50ms             # Screen refresh interval (20 FPS)
-    spi_mode: MODE3                   # SPI communication mode 3 (CPOL=1, CPHA=1)
-    color_order: RGB                  # Color data order (RGB)
-    invert_colors: false              # Do not invert display colors
-    dimensions:
-      width: 480                      # Display width in pixels
-      height: 480                     # Display height in pixels
-    cs_pin: 16                        # SPI chip select pin
-    de_pin: 40                        # Display data enable pin
-    hsync_pin: 15                     # Horizontal sync pin
-    vsync_pin: 7                      # Vertical sync pin
-    pclk_pin: 41                      # Pixel clock pin
-    data_pins:  # RGB data pins for ST7701S (5R/6G/5B configuration)
-      red: [46, 3, 8, 18, 17]          # Red channel data pins
-      green: [14, 13, 12, 11, 10, 9]   # Green channel data pins
-      blue: [5, 45, 48, 47, 21]        # Blue channel data pins
-    # Display timing parameters (per ST7701S datasheet)
-    hsync_front_porch: 20              # Horizontal front porch pixels
-    hsync_pulse_width: 10              # Horizontal sync pulse width
-    hsync_back_porch: 10               # Horizontal back porch pixels
-    vsync_front_porch: 8               # Vertical front porch lines
-    vsync_pulse_width: 10              # Vertical sync pulse width
-    vsync_back_porch: 10               # Vertical back porch lines
-    show_test_card: false              # Disable default test pattern
-    pclk_frequency: 18MHz              # Pixel clock frequency (18MHz)
-    pclk_inverted: true                # Invert pixel clock signal
-    init_sequence:  # ST7701S initialization command sequence (manufacturer specified)
-      - [0x01]                        # Software reset command
-      - delay 120ms                    # Wait for reset completion
-      - [0xFF, 0x77, 0x01, 0x00, 0x00, 0x10]  # Extended command set
-      - [0xC0, 0x3B, 0x00]            # Power control 1
-      - [0xC1, 0x0B, 0x02]            # Power control 2
-      - [0xC2, 0x00, 0x02]            # Power control 3
-      - [0xCC, 0x10]                  # Panel control
-      - [0xCD, 0x08]                  # Panel control
-      - [0xB0, 0x02, 0x13, 0x1B, 0x0D, 0x10, 0x05, 0x08, 0x07, 0x07, 0x24, 0x04, 0x11, 0x0E, 0x2C, 0x33, 0x1D]  # Gamma setting 1
-      - [0xB1, 0x05, 0x13, 0x1B, 0x0D, 0x11, 0x05, 0x08, 0x07, 0x07, 0x24, 0x04, 0x11, 0x0E, 0x2C, 0x33, 0x1D]  # Gamma setting 2
-      - [0xFF, 0x77, 0x01, 0x00, 0x00, 0x11]  # Extended command set
-      - [0xB0, 0x5d]                  # VCOM control 1
-      - [0xB1, 0x43]                  # VCOM control 2
-      - [0xB2, 0x81]                  # VCOM control 3
-      - [0xB3, 0x80]                  # VCOM control 4
-      - [0xB5, 0x43]                  # Frame rate control
-      - [0xB7, 0x85]                  # Power saving control
-      - [0xB8, 0x20]                  # Display mode control
-      - [0xC1, 0x78]                  # Gamma adjustment 1
-      - [0xC2, 0x78]                  # Gamma adjustment 2
-      - [0xD0, 0x88]                  # Power control 4
-      - [0xE0, 0x00, 0x00, 0x02]      # Color enhancement 1
-      - [0xE1, 0x03, 0xA0, 0x00, 0x00, 0x04, 0xA0, 0x00, 0x00, 0x00, 0x20, 0x20]  # Color enhancement 2
-      - [0xE2, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]  # Color enhancement 3
-      - [0xE3, 0x00, 0x00, 0x11, 0x00]  # Color enhancement 4
-      - [0xE4, 0x22, 0x00]            # Color enhancement 5
-      - [0xE5, 0x05, 0xEC, 0xA0, 0xA0, 0x07, 0xEE, 0xA0, 0xA0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]  # Color enhancement 6
-      - [0xE6, 0x00, 0x00, 0x11, 0x00]  # Color enhancement 7
-      - [0xE7, 0x22, 0x00]            # Color enhancement 8
-      - [0xE8, 0x06, 0xED, 0xA0, 0xA0, 0x08, 0xEF, 0xA0, 0xA0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]  # Color enhancement 9
-      - [0xEB, 0x00, 0x00, 0x40, 0x40, 0x00, 0x00, 0x00]  # Color enhancement 10
-      - [0xEd, 0xFF, 0xFF, 0xFF, 0xBA, 0x0A, 0xBF, 0x45, 0xFF, 0xFF, 0x54, 0xFB, 0xA0, 0xAB, 0xFF, 0xFF, 0xFF]  # Color enhancement 11
-      - [0xEF, 0x10, 0x0D, 0x04, 0x08, 0x3F, 0x1F]  # Color enhancement 12
-      - [0xFF, 0x77, 0x01, 0x00, 0x00, 0x13]  # Extended command set
-      - [0xEF, 0x08]                  # Display control
-      - [0xFF, 0x77, 0x01, 0x00, 0x00, 0x00]  # Exit extended command set
-      - [0x36, 0x08]                  # Memory access control (rotation)
-      - [0x3A, 0x60]                  # Interface pixel format (RGB565)
-      - [0x11]                        # Exit sleep mode
-      - delay 100ms                    # Wait for display to wake up
-      - [0x29]                        # Turn on display
-      - delay 50ms                    # Wait for display to activate
-
-# GT911 Touchscreen Controller
-touchscreen:
-    platform: cst816
-    # platform: cst826 //requires external component
-    id: touch
-    i2c_id: internal_i2c
-    skip_probe: True
-    update_interval: 25ms
-    address: 0x15
-    on_touch:
-      - lvgl.resume:
-      - lambda: |-
-          if (id(swipe_start_x) < 0) {
-              id(swipe_start_x) = touch.x;
-              id(swipe_start_y) = touch.y;
-          }
-          id(swipe_cur_x) = touch.x;
-          id(swipe_cur_y) = touch.y;
-
-# Backlight toggle
-light:
-  - platform: monochromatic
-    name: Backlight
-    output: backlight_output
-    id: display_backlight
-    default_transition_length: 0s
-    restore_mode: ALWAYS_ON
-
-# Rotary dial
 sensor:
-  - platform: rotary_encoder
-    name: Dial
-    id: encoder
-    pin_a:
-      number: GPIO42
-      mode: INPUT_PULLUP
-      inverted: true
-    pin_b:
-      number: GPIO4
-      mode: INPUT_PULLUP
-      inverted: true
-    resolution: 1
-    on_clockwise:
-      - lvgl.resume:
-      - script.execute: rotate_anticlockwise
-    on_anticlockwise:
-      - lvgl.resume:
-      - script.execute: rotate_clockwise
-
-# Front button
-binary_sensor:
-  - platform: gpio
-    name: Button
-    id: front_button
-    pin:
-      pcf8574: pcf
-      number: 5
-      mode:
-        input: true
-      inverted: true
-    on_multi_click:
-      - timing:
-          - ON for at most 500ms
-          - OFF for at most 500ms
-          - ON for at most 500ms
-          - OFF for at least 40ms
-        invalid_cooldown: 150ms
-        then:
-          - lvgl.resume:
-          - script.execute: double_click
-
-      - timing:
-          - ON for at most 420ms
-          - OFF for at least 520ms
-        invalid_cooldown: 150ms
-        then:
-          - lvgl.resume:
-          - script.execute: single_click
+  - platform: template
+    name: "Timer Remaining"
+    icon: mdi:timer
+    id: timer_sensor
+    unit_of_measurement: "s"
+    accuracy_decimals: 0
+    update_interval: never
 
 select:
   - platform: template
@@ -410,3 +197,71 @@ select:
           else if (x == "Alarm") id(open_alarm).execute();
           else if (x == "Camera") id(open_camera).execute();
           else if (x == "Energy") id(open_energy).execute();
+
+  - platform: template
+    name: "Sleep Start Time"
+    id: sleep_start_time
+    icon: "mdi:calendar-alert"
+    optimistic: yes
+    restore_value: true # Keeps the last message if the screen reboots
+    initial_option: "None"
+    options:
+      - "None"
+      - "00:00"
+      - "01:00"
+      - "02:00"
+      - "03:00"
+      - "04:00"
+      - "05:00"
+      - "06:00"
+      - "07:00"
+      - "08:00"
+      - "09:00"
+      - "10:00"
+      - "11:00"
+      - "12:00"
+      - "13:00"
+      - "14:00"
+      - "15:00"
+      - "16:00"
+      - "17:00"
+      - "18:00"
+      - "19:00"
+      - "20:00"
+      - "21:00"
+      - "22:00"
+      - "23:00"
+
+  - platform: template
+    name: "Sleep End Time"
+    id: sleep_end_time
+    icon: "mdi:calendar-alert"
+    optimistic: yes
+    restore_value: true # Keeps the last message if the screen reboots
+    initial_option: "None"
+    options:
+      - "None"
+      - "00:00"
+      - "01:00"
+      - "02:00"
+      - "03:00"
+      - "04:00"
+      - "05:00"
+      - "06:00"
+      - "07:00"
+      - "08:00"
+      - "09:00"
+      - "10:00"
+      - "11:00"
+      - "12:00"
+      - "13:00"
+      - "14:00"
+      - "15:00"
+      - "16:00"
+      - "17:00"
+      - "18:00"
+      - "19:00"
+      - "20:00"
+      - "21:00"
+      - "22:00"
+      - "23:00"
