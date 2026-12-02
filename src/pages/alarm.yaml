@@ -11,7 +11,7 @@ font:
     id: font_alarm_button
     size: 48
     bpp: 4
-    glyphs: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 "
+    glyphs: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 %"
 
   - file: "gfonts://DM+Sans"
     id: font_alarm_pin
@@ -163,7 +163,7 @@ script:
           }
 
           //Hide selector label
-          lv_obj_set_hidden(id(lbl_alarm_selection), true);
+          lv_obj_add_flag(id(lbl_alarm_selection), LV_OBJ_FLAG_HIDDEN);
           //Update state label and icon
           lv_label_set_text(id(lbl_alarm_state_icon), icon);
           lv_label_set_text(id(lbl_alarm_state), setting);
@@ -200,7 +200,7 @@ script:
             color = 0x95703A;
           }
           //Show selector label and update text and icon
-          lv_obj_set_hidden(id(lbl_alarm_selection), false);
+          lv_obj_remove_flag(id(lbl_alarm_selection), LV_OBJ_FLAG_HIDDEN);
           lv_label_set_text(id(lbl_alarm_selection), setting);
           lv_label_set_text(id(lbl_alarm_state_icon), icon);
           lv_obj_set_style_text_color(id(lbl_alarm_state_icon), lv_color_hex(color), LV_PART_MAIN);
@@ -212,11 +212,11 @@ script:
             id(btn_alarm_delete)
           };
           for (lv_obj_t *widget : pin_widgets) {
-            if (id(alarm_pin_entry)) lv_obj_set_hidden(widget, false);
-            else lv_obj_set_hidden(widget, true);
+            if (id(alarm_pin_entry)) lv_obj_remove_flag(widget, LV_OBJ_FLAG_HIDDEN);
+            else lv_obj_add_flag(widget, LV_OBJ_FLAG_HIDDEN);
           }
-          if (id(alarm_pin_entry)) lv_obj_set_hidden(id(lbl_alarm_state_icon), true);
-          else lv_obj_set_hidden(id(lbl_alarm_state_icon), true);
+          if (id(alarm_pin_entry)) lv_obj_add_flag(id(lbl_alarm_state_icon), LV_OBJ_FLAG_HIDDEN);
+          else lv_obj_add_flag(id(lbl_alarm_state_icon), LV_OBJ_FLAG_HIDDEN);
 
   - id: animate_alarm_selection
     parameters:

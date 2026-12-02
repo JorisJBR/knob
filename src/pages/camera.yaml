@@ -39,13 +39,13 @@ image:
     on_download_finished:
       - lambda: |-
           id(camera_last_refresh) = "Snapshot ready";
-          lv_obj_set_hidden(id(lbl_camera_status), true);
+          lv_obj_add_flag(id(lbl_camera_status), LV_OBJ_FLAG_HIDDEN);
       - lvgl.widget.redraw: img_camera_snapshot
     on_error:
       - lambda: |-
           id(camera_last_refresh) = "Snapshot unavailable";
           lv_label_set_text(id(lbl_camera_status), "Snapshot unavailable");
-          lv_obj_set_hidden(id(lbl_camera_status), false);
+          lv_obj_remove_flag(id(lbl_camera_status), LV_OBJ_FLAG_HIDDEN);
       - lvgl.widget.redraw: img_camera_snapshot
 
 script:

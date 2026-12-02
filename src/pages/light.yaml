@@ -8,12 +8,6 @@ font:
     bpp: 4
     glyphs: "0123456789"
 
-  - file: "gfonts://DM+Sans"
-    id: font_light_pct
-    size: 48
-    bpp: 4
-    glyphs: "%"
-
   - file:
       family: DM+Sans
       weight: 900
@@ -90,26 +84,6 @@ globals:
     type: int
     initial_value: '-1'
 
-sensor:
-  - platform: homeassistant
-    id: ha_light_brightness
-    entity_id: ${light_entity} # !lambda "return id(light_entity).c_str();"
-    attribute: brightness
-    on_value:
-      - lambda: |-
-          if (isnan(x)) return;
-          if (millis() - id(light_brightness_override_ms) < 1000) return;
-          // HA reports brightness as 0-255, light_brightness is a percentage
-          int pct = (int)(x * 100.0f / 255.0f + 0.5f);
-          if (pct == id(light_brightness)) return;
-          id(light_brightness) = pct < 0 ? 0 : (pct > 100 ? 100 : pct);
-      - script.execute: refresh_light_arc
-      - if:
-          condition:
-            lambda: 'return id(in_menu);'
-          then:
-            - script.execute: refresh_menu
-
 binary_sensor:
   - platform: homeassistant
     id: ha_light_on
@@ -124,6 +98,26 @@ binary_sensor:
             - script.execute: refresh_menu
 
 text_sensor:
+  - platform: homeassistant
+    id: ha_light_brightness
+    entity_id: ${light_entity}
+    attribute: brightness
+    on_value:
+      - lambda: |-
+          if (x.empty() || x.size() > 3 || x.find_first_not_of("0123456789") != std::string::npos) return;
+          int raw = atoi(x.c_str());
+          if (raw > 255 || millis() - id(light_brightness_override_ms) < 1000) return;
+          // HA reports brightness as 0-255, light_brightness is a percentage
+          int pct = (int)(raw * 100.0f / 255.0f + 0.5f);
+          if (pct == id(light_brightness)) return;
+          id(light_brightness) = pct;
+      - script.execute: refresh_light_arc
+      - if:
+          condition:
+            lambda: 'return id(in_menu);'
+          then:
+            - script.execute: refresh_menu
+
   - platform: homeassistant
     id: ha_light_fname
     entity_id: ${light_entity} #  !lambda "return id(light_entity).c_str();"
@@ -390,7 +384,7 @@ lvgl:
       bg_opa: COVER
       scrollbar_mode: "OFF"
       on_load:
-        - lambda: lv_obj_set_scrollable(lv_scr_act(), false);
+        - lambda: lv_obj_remove_flag(lv_scr_act(), LV_OBJ_FLAG_SCROLLABLE);
         - script.execute: refresh_light_arc
       on_unload:
         - globals.set: {id: in_light, value: 'false'}      
@@ -456,7 +450,7 @@ lvgl:
                   x: 0
                   y: -20
                   text: "%"
-                  text_font: font_light_pct
+                  text_font: font_alarm_button
                   text_color: col_light_purple
 
               - obj:
@@ -571,7 +565,7 @@ lvgl:
       bg_opa: COVER
       scrollbar_mode: "OFF"
       on_load:
-        - lambda: lv_obj_set_scrollable(lv_scr_act(), false);
+        - lambda: lv_obj_remove_flag(lv_scr_act(), LV_OBJ_FLAG_SCROLLABLE);
         - script.execute: refresh_color_preview
       widgets:
         - obj:

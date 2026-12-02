@@ -1,11 +1,5 @@
 font:
   - file: "gfonts://DM+Sans"
-    id: font_menu_item
-    size: 30
-    bpp: 4
-    glyphs: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .-_%/:"
-
-  - file: "gfonts://DM+Sans"
     id: font_menu_center
     size: 34
     bpp: 4
@@ -149,9 +143,8 @@ script:
                     if (dy > R) dy = R;
                     if (dy < -R) dy = -R;
 
-                    const float theta = asinf(dy / R);
-                    const float x = ARC_CX - R * cosf(theta);
-                    const float y = CY + R * sinf(theta);
+                    const float x = ARC_CX - sqrtf(fmaxf(0.0f, R * R - dy * dy));
+                    const float y = CY + dy;
 
                     float closeness = 1.0f - (fabsf(off) / 2.0f);
                     if (closeness < 0.0f) closeness = 0.0f;
@@ -207,7 +200,7 @@ script:
                   int from_dot = id(menu_sel);
                   int to_dot = ((from_dot - 1) % ITEM_N + ITEM_N) % ITEM_N;
                   int arrow_y = (int)(dot_offsets[from_dot] + (dot_offsets[to_dot] - dot_offsets[from_dot]) * phase);
-                  lv_obj_set_hidden(id(menu_arrow), true);
+                  lv_obj_add_flag(id(menu_arrow), LV_OBJ_FLAG_HIDDEN);
                 });
                 lv_anim_set_ready_cb(&a, [](lv_anim_t * anim) {
                   int n = 9;
@@ -273,9 +266,8 @@ script:
                     if (dy > R) dy = R;
                     if (dy < -R) dy = -R;
 
-                    const float theta = asinf(dy / R);
-                    const float x = ARC_CX - R * cosf(theta);
-                    const float y = CY + R * sinf(theta);
+                    const float x = ARC_CX - sqrtf(fmaxf(0.0f, R * R - dy * dy));
+                    const float y = CY + dy;
 
                     float closeness = 1.0f - (fabsf(off) / 2.0f);
                     if (closeness < 0.0f) closeness = 0.0f;
@@ -331,7 +323,7 @@ script:
                   int from_dot = id(menu_sel);
                   int to_dot = (from_dot + 1) % ITEM_N;
                   int arrow_y = (int)(dot_offsets[from_dot] + (dot_offsets[to_dot] - dot_offsets[from_dot]) * phase);
-                  lv_obj_set_hidden(id(menu_arrow), true);
+                  lv_obj_add_flag(id(menu_arrow), LV_OBJ_FLAG_HIDDEN);
                 });
                 lv_anim_set_ready_cb(&a, [](lv_anim_t * anim) {
                   id(menu_sel) = (id(menu_sel) + 1) % 9;
@@ -368,7 +360,7 @@ script:
             id(slot_near_dn_lbl), id(slot_far_dn_lbl)
           };
           const lv_font_t* item_font = screen_w >= 400
-            ? id(font_menu_item)->get_lv_font() : id(font_menu_sub)->get_lv_font();
+            ? id(font_s)->get_lv_font() : id(font_menu_sub)->get_lv_font();
           const lv_font_t* center_font = screen_w >= 400
             ? id(font_menu_center)->get_lv_font() : id(font_menu_sub)->get_lv_font();
           const lv_font_t* sub_font = id(font_menu_sub)->get_lv_font();
@@ -595,7 +587,7 @@ script:
           }
 
           // Hide the old arrow indicator (no longer needed with triangle dots)
-          lv_obj_set_hidden(id(menu_arrow), true);
+          lv_obj_add_flag(id(menu_arrow), LV_OBJ_FLAG_HIDDEN);
 
 lvgl:
   pages:
@@ -657,7 +649,7 @@ lvgl:
                               id: slot_far_up_lbl
                               align: LEFT_MID
                               x: 76
-                              text_font: font_menu_item
+                              text_font: font_s
                               text_color: col_menu_dim
                               text: "To-do"
                               text_opa: 25%
@@ -685,7 +677,7 @@ lvgl:
                               id: slot_near_up_lbl
                               align: LEFT_MID
                               x: 76
-                              text_font: font_menu_item
+                              text_font: font_s
                               text_color: col_menu_dim
                               text: "To-do"
                               text_opa: 50%
@@ -729,7 +721,7 @@ lvgl:
                               id: slot_center_lbl
                               x: 108
                               y: 12
-                              text_font: font_menu_item
+                              text_font: font_s
                               text_color: col_text_pri
                               width: 100%
                               long_mode: DOT
@@ -767,7 +759,7 @@ lvgl:
                               id: slot_near_dn_lbl
                               align: LEFT_MID
                               x: 76
-                              text_font: font_menu_item
+                              text_font: font_s
                               text_color: col_menu_dim
                               text: "AC"
                               text_opa: 50%
@@ -795,7 +787,7 @@ lvgl:
                               id: slot_far_dn_lbl
                               align: LEFT_MID
                               x: 38
-                              text_font: font_menu_item
+                              text_font: font_s
                               text_color: col_menu_dim
                               text: "Music"
                               text_opa: 25%
