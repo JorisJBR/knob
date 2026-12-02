@@ -1,8 +1,6 @@
 esphome:
-  platformio_options:
-    build_flags: "-DBOARD_HAS_PSRAM"
-    board_build.esp-idf.memory_type: qio_opi
-    board_build.flash_mode: dio
+  build_flags:
+    - -DBOARD_HAS_PSRAM
   on_boot:
   # Bring up panel power before toggling RESET, then small delays. Based on Elecrow sample code, though colors are off
     - priority: 800
@@ -99,7 +97,7 @@ spi:
 display:
   - platform: st7701s                 # ST7701S display controller driver
     id: round_display                    # Unique ID for display
-    update_interval: 50ms             # Screen refresh interval (20 FPS)
+    update_interval: never            # LVGL drives rendering directly
     spi_mode: MODE3                   # SPI communication mode 3 (CPOL=1, CPHA=1)
     color_order: RGB                  # Color data order (RGB)
     invert_colors: false              # Do not invert display colors

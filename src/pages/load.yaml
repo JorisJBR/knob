@@ -3,7 +3,7 @@ font:
     id: font_main
     size: 16
     bpp: 4
-    glyphs: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .!-"
+    glyphs: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .!-/"
 
   - file:
       family: DM+Sans
@@ -66,9 +66,9 @@ script:
     then:
       - lambda: |-
           if (id(ha_connected)) {
-            lv_obj_set_hidden(id(obj_spinner),  true);
-            lv_obj_set_hidden(id(obj_dots),     true);
-            lv_obj_set_hidden(id(obj_bar_wrap), false);
+            lv_obj_add_flag(id(obj_spinner), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_add_flag(id(obj_dots), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_remove_flag(id(obj_bar_wrap), LV_OBJ_FLAG_HIDDEN);
             id(start_sync_animation).execute();
           }
 
@@ -105,16 +105,6 @@ script:
             id(check_boot_status).execute();
             id(prefetch_todo_items).execute();
           }
-
-  - id: prefetch_todo_items
-    mode: restart
-    then:
-      - delay: 2s
-      - if:
-          condition:
-            lambda: 'return id(ha_connected);'
-          then:
-            - script.execute: fetch_todo_items
 
   - id: double_click
     then:

@@ -126,16 +126,16 @@ script:
             id(timer_remaining) = 0;
             id(timer_total) = 0;
           }
-          lv_obj_set_hidden(id(arc_seconds), true);
-          lv_obj_set_hidden(id(lbl_clock_date), true);
+          lv_obj_add_flag(id(arc_seconds), LV_OBJ_FLAG_HIDDEN);
+          lv_obj_add_flag(id(lbl_clock_date), LV_OBJ_FLAG_HIDDEN);
 
       - lvgl.page.show: page_clock
       - script.execute: update_clock
 
   - id: wake_clock
     then:
-      - lambda: 'lv_obj_set_hidden(id(arc_seconds), false);'
-      - lambda: 'lv_obj_set_hidden(id(lbl_clock_date), false);'
+      - lambda: 'lv_obj_remove_flag(id(arc_seconds), LV_OBJ_FLAG_HIDDEN);'
+      - lambda: 'lv_obj_remove_flag(id(lbl_clock_date), LV_OBJ_FLAG_HIDDEN);'
       - script.execute: update_clock
       - light.turn_on:
           id: display_backlight
@@ -166,7 +166,7 @@ script:
           // No timer set
           if (!id(timer_running) && !id(timer_done) &&
               id(timer_total) <= 0 && id(timer_remaining) <= 0) {
-            lv_obj_set_hidden(id(lbl_clock_timer), true);
+            lv_obj_add_flag(id(lbl_clock_timer), LV_OBJ_FLAG_HIDDEN);
             lv_arc_set_range(id(arc_timer_progress), 0, 3600);
             lv_arc_set_value(id(arc_timer_progress), 0);
             return;
@@ -197,7 +197,7 @@ script:
           }
 
           // Timer active
-          lv_obj_set_hidden(id(lbl_clock_timer), false);
+          lv_obj_remove_flag(id(lbl_clock_timer), LV_OBJ_FLAG_HIDDEN);
 
           const int arc_max = 3600;
 
@@ -433,7 +433,7 @@ lvgl:
         - label:
             id: lbl_clock_date
             align: CENTER
-            y: -20%
+            y: -25%
             width: 82%
             text_font: font_s
             text_color: col_text_lbl
