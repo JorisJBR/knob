@@ -28,8 +28,14 @@ color:
     hex: "000000"
   - id: col_air_btn_bg
     hex: "121829"
-  - id: col_air_blue
-    hex: "00C5ED"
+  - id: col_air_heat
+    hex: "FF9800"
+  - id: col_air_cool
+    hex: "03A9F4"
+  - id: col_air_auto
+    hex: "4CAF50"
+  - id: col_air_off
+    hex: "9E9E9E"
 
 globals:
   - id: air_temp
@@ -215,10 +221,21 @@ script:
           snprintf(sbuf, sizeof(sbuf), "Current  %.1f\xc2\xb0", ct);
           lv_label_set_text(id(lbl_air_info), sbuf);
 
-          std::string hvac_mode = id(air_hvac_modes).empty()
-            ? id(ha_air_hvac_mode).state
-            : id(air_hvac_modes)[id(air_hvac_mode_index)];
+          std::string hvac_mode = id(ha_air_hvac_mode).state;
           lv_label_set_text(id(lbl_air_hvac_mode), hvac_mode.c_str());
+
+          lv_color_t mode_color = lv_color_hex(0x9E9E9E);
+          if (hvac_mode == "heat") {
+            mode_color = lv_color_hex(0xFF9800);
+          } else if (hvac_mode == "cool") {
+            mode_color = lv_color_hex(0x03A9F4);
+          } else if (hvac_mode == "auto") {
+            mode_color = lv_color_hex(0x4CAF50);
+          }
+          lv_obj_set_style_arc_color(id(air_set_arc), mode_color, LV_PART_INDICATOR);
+          lv_obj_set_style_bg_color(id(air_set_arc), mode_color, LV_PART_KNOB);
+          lv_obj_set_style_border_color(id(btn_air_mode), mode_color, LV_PART_MAIN);
+          lv_obj_set_style_text_color(id(lbl_air_hvac_mode), mode_color, LV_PART_MAIN);
 
           lv_arc_set_value(id(air_set_arc), t);
           lv_obj_set_style_opa(id(btn_air_mode), id(air_hvac_modes).size() < 2 ? 100 : 255, LV_PART_MAIN);
@@ -268,12 +285,12 @@ lvgl:
                   adjustable: false
                   clickable: false
                   indicator:
-                    arc_color: col_air_blue
+                    arc_color: col_air_off
                     arc_width: 4
                     arc_opa: COVER
                     arc_rounded: true
                   knob:
-                    bg_color: col_air_blue
+                    bg_color: col_air_off
                     bg_opa: COVER
                     border_width: 0
                     width: 10
@@ -318,7 +335,7 @@ lvgl:
                   bg_color: col_air_btn_bg
                   bg_opa: COVER
                   border_width: 2
-                  border_color: col_air_blue
+                  border_color: col_air_off
                   clickable: true
                   scrollbar_mode: "OFF"
                   on_click:
