@@ -52,6 +52,9 @@ globals:
   - id: todo_count
     type: int
     initial_value: '0'
+  - id: todo_completed_count
+    type: int
+    initial_value: '0'
   - id: todo_has_fetched
     type: bool
     initial_value: 'false'
@@ -65,6 +68,12 @@ globals:
     type: bool
     initial_value: 'false'
   - id: todo_animating
+    type: bool
+    initial_value: 'false'
+  - id: todo_scroll_direction
+    type: int
+    initial_value: '0'
+  - id: todo_start_at_first_open
     type: bool
     initial_value: 'false'
   - id: todo_item_ids
@@ -96,6 +105,7 @@ script:
       - globals.set: {id: in_todo, value: 'true'}
       - globals.set: {id: in_menu, value: 'false'}
       - globals.set: {id: todo_selected, value: '0'}
+      - globals.set: {id: todo_start_at_first_open, value: 'true'}
       - lambda: 'id(active_page).publish_state("To-do");'
       - lvgl.page.show:
           id: page_todo
@@ -116,6 +126,11 @@ script:
           capture_response: true
           on_success:
             - lambda: |-
+                std::string selected_id;
+                if (!id(todo_start_at_first_open) && id(todo_selected) >= 0
+                    && id(todo_selected) < id(todo_item_ids).size()) {
+                  selected_id = id(todo_item_ids)[id(todo_selected)];
+                }
                 id(todo_item_ids).clear();
                 id(todo_item_titles).clear();
                 id(todo_item_completed).clear();
@@ -133,18 +148,38 @@ script:
                 if (item_data.isNull()) item_data = payload["items"];
                 bool valid_response = item_data.is<JsonArrayConst>();
                 JsonArrayConst items = item_data.as<JsonArrayConst>();
-                for (JsonObjectConst item : items) {
-                  if (id(todo_item_ids).size() >= 12) break;
-                  std::string title = item["summary"] | item["title"] | item["name"] | "Untitled task";
-                  std::string item_id = item["uid"] | item["id"] | title;
-                  std::string status = item["status"] | "needs_action";
-                  id(todo_item_ids).push_back(item_id);
-                  id(todo_item_titles).push_back(title);
-                  id(todo_item_completed).push_back(status == "completed" ? 1 : 0);
+                for (int pass = 1; pass >= 0; pass--) {
+                  for (JsonObjectConst item : items) {
+                    if (id(todo_item_ids).size() >= 12) break;
+                    std::string status = item["status"] | "needs_action";
+                    bool completed = status == "completed";
+                    if (completed != (pass == 1)) continue;
+                    std::string title = item["summary"] | item["title"] | item["name"] | "Untitled task";
+                    std::string item_id = item["uid"] | item["id"] | title;
+                    id(todo_item_ids).push_back(item_id);
+                    id(todo_item_titles).push_back(title);
+                    id(todo_item_completed).push_back(completed ? 1 : 0);
+                  }
                 }
                 id(todo_count) = id(todo_item_ids).size();
+                id(todo_completed_count) = 0;
+                while (id(todo_completed_count) < id(todo_count)
+                    && id(todo_item_completed)[id(todo_completed_count)]) {
+                  id(todo_completed_count)++;
+                }
                 ESP_LOGI("todo", "Loaded %d items", id(todo_count));
-                if (id(todo_count) == 0 || id(todo_selected) >= id(todo_count)) {
+                if (valid_response && id(todo_start_at_first_open)) {
+                  id(todo_selected) = id(todo_completed_count);
+                  if (id(todo_selected) >= id(todo_count)) id(todo_selected) = 0;
+                  id(todo_start_at_first_open) = false;
+                } else if (!selected_id.empty()) {
+                  for (int index = 0; index < id(todo_count); index++) {
+                    if (id(todo_item_ids)[index] == selected_id) {
+                      id(todo_selected) = index;
+                      break;
+                    }
+                  }
+                } else if (id(todo_count) == 0 || id(todo_selected) >= id(todo_count)) {
                   id(todo_selected) = 0;
                 }
                 id(todo_fetching) = false;
@@ -179,55 +214,63 @@ script:
 
   - id: select_todo_previous
     then:
-      - lambda: |-
-          int count = id(todo_count);
-          if (count == 0 || id(todo_updating) || id(todo_animating)) return;
-          id(todo_selected) = (id(todo_selected) + count - 1) % count;
-          id(todo_animating) = true;
-          int slide_from = -lv_obj_get_width(lv_scr_act());
-          lv_obj_set_x(id(card_todo_item), slide_from);
-          id(refresh_todo).execute();
-          static lv_anim_t animation;
-          lv_anim_init(&animation);
-          lv_anim_set_var(&animation, id(card_todo_item));
-          lv_anim_set_values(&animation, slide_from, 0);
-          lv_anim_set_time(&animation, 260);
-          lv_anim_set_path_cb(&animation, lv_anim_path_ease_out);
-          lv_anim_set_exec_cb(&animation, [](void* object, int32_t x) {
-            lv_obj_set_x((lv_obj_t*)object, x);
-          });
-          lv_anim_set_ready_cb(&animation, [](lv_anim_t*) {
-            lv_obj_set_x(id(card_todo_item), 0);
-            id(todo_animating) = false;
-          });
-          lv_anim_start(&animation);
-      - script.execute: refresh_todo
+      - script.execute:
+          id: animate_todo_scroll
+          direction: -1
 
   - id: select_todo_next
     then:
-      - lambda: |-
-          int count = id(todo_count);
-          if (count == 0 || id(todo_updating) || id(todo_animating)) return;
-          id(todo_selected) = (id(todo_selected) + 1) % count;
-          id(todo_animating) = true;
-          int slide_from = lv_obj_get_width(lv_scr_act());
-          lv_obj_set_x(id(card_todo_item), slide_from);
-          id(refresh_todo).execute();
-          static lv_anim_t animation;
-          lv_anim_init(&animation);
-          lv_anim_set_var(&animation, id(card_todo_item));
-          lv_anim_set_values(&animation, slide_from, 0);
-          lv_anim_set_time(&animation, 260);
-          lv_anim_set_path_cb(&animation, lv_anim_path_ease_out);
-          lv_anim_set_exec_cb(&animation, [](void* object, int32_t x) {
-            lv_obj_set_x((lv_obj_t*)object, x);
-          });
-          lv_anim_set_ready_cb(&animation, [](lv_anim_t*) {
-            lv_obj_set_x(id(card_todo_item), 0);
-            id(todo_animating) = false;
-          });
-          lv_anim_start(&animation);
-      - script.execute: refresh_todo
+      - script.execute:
+          id: animate_todo_scroll
+          direction: 1
+
+  - id: animate_todo_scroll
+    parameters:
+      direction: int
+    then:
+      - if:
+          condition:
+            lambda: |-
+              return id(todo_count) > 0 && !id(todo_updating) && !id(todo_animating)
+                && ((direction < 0 && id(todo_selected) > 0)
+                  || (direction > 0 && id(todo_selected) + 1 < id(todo_count)));
+          then:
+            - globals.set:
+                id: todo_animating
+                value: 'true'
+            - globals.set:
+                id: todo_scroll_direction
+                value: !lambda 'return direction;'
+            - lambda: |-
+                static lv_anim_t animation;
+                lv_anim_init(&animation);
+                lv_anim_set_var(&animation, nullptr);
+                lv_anim_set_values(&animation, 0, 100);
+                lv_anim_set_time(&animation, 220);
+                lv_anim_set_path_cb(&animation, lv_anim_path_ease_in_out);
+                lv_anim_set_exec_cb(&animation, [](void*, int32_t progress) {
+                  float scale = lv_obj_get_height(lv_scr_act()) / 480.0f;
+                  int screen_h = lv_obj_get_height(lv_scr_act());
+                  int center_y = screen_h / 2;
+                  lv_obj_t* rows[3] = {
+                    id(row_todo_previous), id(row_todo_current), id(row_todo_next)
+                  };
+                  const int heights[3] = {86, 125, 86};
+                  const int centers[3] = {-120, -5, 120};
+                  int direction = id(todo_scroll_direction);
+                  int shift = (int)(-direction * progress * 1.2f * scale);
+                  for (int slot = 0; slot < 3; slot++) {
+                    int row_y = center_y + (int)(centers[slot] * scale)
+                      - (int)(heights[slot] * scale / 2) + shift;
+                    lv_obj_set_y(rows[slot], row_y);
+                  }
+                });
+                lv_anim_set_ready_cb(&animation, [](lv_anim_t*) {
+                  id(todo_selected) += id(todo_scroll_direction);
+                  id(refresh_todo).execute();
+                  id(todo_animating) = false;
+                });
+                lv_anim_start(&animation);
 
   - id: todo_toggle_selected
     mode: single
@@ -267,36 +310,68 @@ script:
   - id: refresh_todo
     then:
       - lambda: |-
-          int screen_width = lv_obj_get_width(lv_scr_act());
-          lv_obj_set_style_text_font(id(lbl_todo_item),
-            screen_width >= 400 ? id(font_todo_item) : id(font_todo_item_small), 0);
-
           int count = id(todo_count);
+          int screen_w = lv_obj_get_width(lv_scr_act());
+          int screen_h = lv_obj_get_height(lv_scr_act());
+          float scale = screen_h / 480.0f;
           static char counter[16];
           if (count == 0) {
             const char* empty_state = id(todo_fetching) ? "Loading tasks..."
               : (id(todo_fetch_error) ? "Could not load tasks" : "No tasks found");
-            lv_label_set_text(id(lbl_todo_item), empty_state);
+            lv_obj_add_flag(id(row_todo_previous), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_add_flag(id(row_todo_next), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_add_flag(id(icon_todo_current), LV_OBJ_FLAG_HIDDEN);
+            lv_label_set_text(id(lbl_todo_current), empty_state);
+            lv_obj_set_style_text_color(id(lbl_todo_current), lv_color_hex(0x89938C), 0);
             lv_label_set_text(id(lbl_todo_counter), "0 / 0");
-            lv_label_set_text(id(lbl_todo_action), id(todo_fetching) ? "WAIT" : "RETRY");
-            lv_obj_set_style_bg_color(id(btn_todo_action), lv_color_hex(0x263B2D), LV_PART_MAIN);
-            lv_obj_set_style_text_color(id(lbl_todo_action), lv_color_hex(0x8BE0A1), 0);
+            lv_obj_set_style_bg_color(id(row_todo_current), lv_color_hex(0x111915), 0);
+            lv_obj_set_style_border_color(id(row_todo_current), lv_color_hex(0x263B2D), 0);
             return;
           }
 
           if (id(todo_selected) >= count) id(todo_selected) = 0;
           int index = id(todo_selected);
-          lv_label_set_text(id(lbl_todo_item), id(todo_item_titles)[index].c_str());
           snprintf(counter, sizeof(counter), "%d / %d", index + 1, count);
           lv_label_set_text(id(lbl_todo_counter), counter);
 
-          bool completed = id(todo_item_completed)[index] != 0;
-          lv_label_set_text(id(lbl_todo_action), completed ? "REOPEN TASK" : "MARK DONE");
-          lv_color_t action_color = completed ? lv_color_hex(0x77D99A) : lv_color_hex(0xF1B65B);
-          lv_obj_set_style_bg_color(id(btn_todo_action),
-            completed ? lv_color_hex(0x173122) : lv_color_hex(0x302414), LV_PART_MAIN);
-          lv_obj_set_style_border_color(id(btn_todo_action), action_color, LV_PART_MAIN);
-          lv_obj_set_style_text_color(id(lbl_todo_action), action_color, 0);
+          lv_obj_t* rows[3] = {id(row_todo_previous), id(row_todo_current), id(row_todo_next)};
+          lv_obj_t* icons[3] = {id(icon_todo_previous), id(icon_todo_current), id(icon_todo_next)};
+          lv_obj_t* labels[3] = {id(lbl_todo_previous), id(lbl_todo_current), id(lbl_todo_next)};
+          const int offsets[3] = {-1, 0, 1};
+          for (int slot = 0; slot < 3; slot++) {
+            bool selected = slot == 1;
+            int row_width = (int)(screen_w * (selected ? 0.90f : 0.82f));
+            int row_height = (int)((selected ? 125 : 86) * scale);
+            int row_center = screen_h / 2 + (int)((slot - 1) * 120 * scale);
+            if (selected) row_center = screen_h / 2 - (int)(5 * scale);
+            lv_obj_set_size(rows[slot], row_width, row_height);
+            lv_obj_set_pos(rows[slot], (screen_w - row_width) / 2,
+              row_center - row_height / 2);
+            int item_index = index + offsets[slot];
+            if (item_index < 0 || item_index >= count) {
+              lv_obj_add_flag(rows[slot], LV_OBJ_FLAG_HIDDEN);
+              continue;
+            }
+            lv_obj_remove_flag(rows[slot], LV_OBJ_FLAG_HIDDEN);
+            lv_obj_remove_flag(icons[slot], LV_OBJ_FLAG_HIDDEN);
+            bool completed = id(todo_item_completed)[item_index] != 0;
+            lv_label_set_text(icons[slot], completed ? "\U000F0132" : "\U000F0131");
+            lv_label_set_text(labels[slot], id(todo_item_titles)[item_index].c_str());
+            lv_obj_set_style_text_font(labels[slot],
+              selected ? id(font_todo_item) : id(font_todo_item_small), 0);
+            lv_obj_set_style_text_font(icons[slot], id(font_mdi_icons), 0);
+            lv_obj_set_style_text_color(icons[slot],
+              completed ? lv_color_hex(0x77D99A) : lv_color_hex(0xF1B65B), 0);
+            lv_obj_set_style_text_color(labels[slot],
+              selected ? lv_color_hex(0xF4F7F4) : lv_color_hex(0x89938C), 0);
+            lv_obj_set_style_bg_color(rows[slot],
+              selected ? lv_color_hex(0x1B3324) : lv_color_hex(0x111915), 0);
+            lv_obj_set_style_border_color(rows[slot],
+              selected ? lv_color_hex(0x8BE0A1) : lv_color_hex(0x263B2D), 0);
+            lv_obj_set_style_border_width(rows[slot], selected ? 2 : 1, 0);
+            lv_obj_set_style_opa(rows[slot], selected ? LV_OPA_COVER : LV_OPA_70, 0);
+          }
+
 
 lvgl:
   pages:
@@ -327,63 +402,108 @@ lvgl:
               - label:
                   id: lbl_todo_title
                   align: CENTER
-                  y: -34%
+                  y: -40%
                   text: "TO-DO"
                   text_font: font_todo_title
                   text_color: col_todo_accent
 
               - obj:
-                  id: card_todo_item
-                  align: CENTER
-                  y: -3%
-                  width: 84%
-                  height: 44%
+                  id: row_todo_previous
+                  align: TOP_LEFT
+                  y: -25%
+                  width: 82%
+                  height: 18%
                   radius: 8%
                   bg_color: col_todo_panel
-                  bg_opa: COVER
                   border_width: 1
                   border_color: col_todo_border
-                  pad_all: 12
-                  clickable: false
                   scrollbar_mode: "OFF"
                   widgets:
                     - label:
-                        id: lbl_todo_item
-                        align: CENTER
-                        width: 88%
-                        height: 88%
+                        id: icon_todo_previous
+                        align: LEFT_MID
+                        x: 14
+                        text: "\U000F0131"
+                        text_font: font_mdi_icons
+                        text_color: col_todo_open
+                        clickable: false
+                    - label:
+                        id: lbl_todo_previous
+                        align: LEFT_MID
+                        x: 60
+                        width: 76%
+                        long_mode: WRAP
+                        text: ""
+                        text_font: font_todo_item_small
+                        text_color: col_todo_muted
+
+              - obj:
+                  id: row_todo_current
+                  align: TOP_LEFT
+                  y: -1%
+                  width: 90%
+                  height: 26%
+                  radius: 8%
+                  bg_color: col_todo_panel
+                  border_width: 2
+                  border_color: col_todo_accent
+                  scrollbar_mode: "OFF"
+                  widgets:
+                    - label:
+                        id: icon_todo_current
+                        align: LEFT_MID
+                        x: 16
+                        text: "\U000F0131"
+                        text_font: font_mdi_icons
+                        text_color: col_todo_open
+                        clickable: true
+                        on_click:
+                          - script.execute: todo_toggle_selected
+                    - label:
+                        id: lbl_todo_current
+                        align: LEFT_MID
+                        x: 70
+                        width: 74%
+                        height: 86%
                         long_mode: WRAP
                         text: "Loading tasks..."
                         text_font: font_todo_item
                         text_color: 0xF4F7F4
 
+              - obj:
+                  id: row_todo_next
+                  align: TOP_LEFT
+                  y: 25%
+                  width: 82%
+                  height: 18%
+                  radius: 8%
+                  bg_color: col_todo_panel
+                  border_width: 1
+                  border_color: col_todo_border
+                  scrollbar_mode: "OFF"
+                  widgets:
+                    - label:
+                        id: icon_todo_next
+                        align: LEFT_MID
+                        x: 14
+                        text: "\U000F0131"
+                        text_font: font_mdi_icons
+                        text_color: col_todo_open
+                        clickable: false
+                    - label:
+                        id: lbl_todo_next
+                        align: LEFT_MID
+                        x: 60
+                        width: 76%
+                        long_mode: WRAP
+                        text: ""
+                        text_font: font_todo_item_small
+                        text_color: col_todo_muted
+
               - label:
                   id: lbl_todo_counter
                   align: CENTER
-                  y: 24%
+                  y: 40%
                   text: "0 / 0"
                   text_font: font_main
                   text_color: col_todo_muted
-
-              - obj:
-                  id: btn_todo_action
-                  align: CENTER
-                  y: 37%
-                  width: 58%
-                  height: 10%
-                  radius: 50%
-                  bg_color: col_todo_panel
-                  bg_opa: COVER
-                  border_width: 1
-                  border_color: col_todo_border
-                  clickable: true
-                  scrollbar_mode: "OFF"
-                  on_click:
-                    - script.execute: todo_toggle_selected
-                  widgets:
-                    - label:
-                        id: lbl_todo_action
-                        align: CENTER
-                        text: "MARK DONE"
-                        text_font: font_main
-                        text_color: col_todo_open
