@@ -46,27 +46,15 @@ globals:
     type: bool
     initial_value: 'false'
 
-binary_sensor:
+text_sensor:
   - platform: homeassistant
-    id: ha_light_on
-    entity_id: ${light_entity} #  !lambda "return id(light_entity).c_str();"
-    on_state:
+    id: ha_light_state
+    entity_id: ${light_entity}
+    on_value:
       - lambda: |-
-          id(light_on) = x;
-          if (!x) {
-            id(light_brightness) = 0;
-          } else {
-            if (id(light_brightness) < 1) id(light_brightness) = 1;
-            const std::string &brightness = id(ha_light_brightness).state;
-            if (!brightness.empty() && brightness.size() <= 3 &&
-                brightness.find_first_not_of("0123456789") == std::string::npos) {
-              int raw = atoi(brightness.c_str());
-              if (raw <= 255) {
-                int pct = (int)(raw * 100.0f / 255.0f + 0.5f);
-                id(light_brightness) = pct < 1 ? 1 : pct;
-              }
-            }
-          }
+          if (x == "on") id(light_on) = true;
+          else if (x == "off") id(light_on) = false;
+          else return;
       - script.execute: refresh_light_arc
       - if:
           condition:
@@ -74,20 +62,16 @@ binary_sensor:
           then:
             - script.execute: refresh_menu
 
-text_sensor:
   - platform: homeassistant
     id: ha_light_brightness
     entity_id: ${light_entity}
     attribute: brightness
     on_value:
       - lambda: |-
-          if (!id(light_on)) {
-            id(light_brightness) = 0;
-            return;
-          }
           if (x.empty() || x.size() > 3 || x.find_first_not_of("0123456789") != std::string::npos) return;
           int raw = atoi(x.c_str());
-          if (raw > 255 || millis() - id(light_brightness_override_ms) < 1000) return;
+          if (raw > 255 || (id(light_brightness_override_ms) != 0 &&
+                            millis() - id(light_brightness_override_ms) < 1000)) return;
           // HA reports brightness as 0-255, light_brightness is a percentage
           int pct = (int)(raw * 100.0f / 255.0f + 0.5f);
           if (pct < 1) pct = 1;
@@ -113,6 +97,19 @@ script:
           id: page_light
           animation: MOVE_LEFT
 
+  - id: refresh_light_state
+    mode: restart
+    then:
+      - delay: 2s
+      - if:
+          condition:
+            lambda: 'return id(ha_connected);'
+          then:
+            - homeassistant.action:
+                action: homeassistant.update_entity
+                data:
+                  entity_id: ${light_entity}
+
   - id: close_light
     then:
       - globals.set: {id: in_light, value: 'false'}
@@ -120,28 +117,20 @@ script:
 
   - id: toggle_light_onoff
     then:
-      - lambda: |-
-          id(light_on) = !id(light_on);
-          if (id(light_on) && id(light_brightness) < 1) id(light_brightness) = 1;
-      - script.execute: refresh_light_arc
       - if:
           condition:
             lambda: 'return id(light_on);'
           then:
             - homeassistant.service:
-                service: light.turn_on
-                data:
-                  entity_id: ${light_entity} #  !lambda "return id(cfg_light).c_str();"
-                  # rgb_color: |-
-                  #   - !lambda "return id(light_color_r);"
-                  #   - !lambda "return id(light_color_g);"
-                  #   - !lambda "return id(light_color_b);"
-                  brightness_pct: !lambda "return id(light_brightness);"
-          else:
-            - homeassistant.service:
                 service: light.turn_off
                 data:
                   entity_id: ${light_entity} #  !lambda "return id(cfg_light).c_str();"
+          else:
+            - homeassistant.service:
+                service: light.turn_on
+                data:
+                  entity_id: ${light_entity} #  !lambda "return id(cfg_light).c_str();"
+                  brightness_pct: !lambda "return id(light_brightness);"
 
   - id: light_brightness_up
     mode: restart
@@ -152,20 +141,8 @@ script:
           int v = id(light_brightness) + id(light_brightness_step);
           id(light_brightness) = v > 100 ? 100 : v;
       - script.execute: refresh_light_arc
+      - script.execute: apply_light_brightness
       - script.execute: light_brightness_display_timeout
-      - if:
-          condition:
-            lambda: 'return id(light_on);'
-          then:
-            - homeassistant.service:
-                service: light.turn_on
-                data:
-                  entity_id: ${light_entity} #  !lambda "return id(cfg_light).c_str();"
-                  # rgb_color: |-
-                  #   - !lambda "return id(light_color_r);"
-                  #   - !lambda "return id(light_color_g);"
-                  #   - !lambda "return id(light_color_b);"
-                  brightness_pct: !lambda "return id(light_brightness);"
 
   - id: light_brightness_down
     mode: restart
@@ -181,21 +158,29 @@ script:
           condition:
             lambda: 'return id(light_on);'
           then:
-            - homeassistant.service:
-                service: light.turn_on
-                data:
-                  entity_id: ${light_entity} #  !lambda "return id(cfg_light).c_str();"
-                  # rgb_color: |-
-                  #   - !lambda "return id(light_color_r);"
-                  #   - !lambda "return id(light_color_g);"
-                  #   - !lambda "return id(light_color_b);"
-                  brightness_pct: !lambda "return id(light_brightness);"
+            - script.execute: apply_light_brightness
+
+  - id: apply_light_brightness
+    mode: restart
+    then:
+      - delay: 250ms
+      - homeassistant.service:
+          service: light.turn_on
+          data:
+            entity_id: ${light_entity}
+            brightness_pct: !lambda "return id(light_brightness);"
 
   - id: light_brightness_display_timeout
     mode: restart
     then:
       - delay: 1500ms
-      - lambda: 'id(light_brightness_adjusting) = false;'
+      - lambda: |-
+          id(light_brightness_adjusting) = false;
+          id(light_brightness_override_ms) = 0;
+      - homeassistant.action:
+          action: homeassistant.update_entity
+          data:
+            entity_id: ${light_entity}
       - script.execute: refresh_light_arc
 
   - id: refresh_light_arc
