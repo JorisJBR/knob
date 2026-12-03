@@ -29,7 +29,7 @@ color:
 globals:
   - id: light_brightness
     type: int
-    initial_value: '0'
+    initial_value: '1'
   - id: light_brightness_step
     type: int
     initial_value: '1'
@@ -56,11 +56,15 @@ binary_sensor:
           if (!x) {
             id(light_brightness) = 0;
           } else {
+            if (id(light_brightness) < 1) id(light_brightness) = 1;
             const std::string &brightness = id(ha_light_brightness).state;
             if (!brightness.empty() && brightness.size() <= 3 &&
                 brightness.find_first_not_of("0123456789") == std::string::npos) {
               int raw = atoi(brightness.c_str());
-              if (raw <= 255) id(light_brightness) = (int)(raw * 100.0f / 255.0f + 0.5f);
+              if (raw <= 255) {
+                int pct = (int)(raw * 100.0f / 255.0f + 0.5f);
+                id(light_brightness) = pct < 1 ? 1 : pct;
+              }
             }
           }
       - script.execute: refresh_light_arc
@@ -86,6 +90,7 @@ text_sensor:
           if (raw > 255 || millis() - id(light_brightness_override_ms) < 1000) return;
           // HA reports brightness as 0-255, light_brightness is a percentage
           int pct = (int)(raw * 100.0f / 255.0f + 0.5f);
+          if (pct < 1) pct = 1;
           if (pct == id(light_brightness)) return;
           id(light_brightness) = pct;
       - script.execute: refresh_light_arc
@@ -117,7 +122,7 @@ script:
     then:
       - lambda: |-
           id(light_on) = !id(light_on);
-          lv_label_set_text(id(lbl_light_toggle), id(light_on) ? "\U000F06E8" : "\U000F0E4F");
+          if (id(light_on) && id(light_brightness) < 1) id(light_brightness) = 1;
       - script.execute: refresh_light_arc
       - if:
           condition:
@@ -169,7 +174,7 @@ script:
           id(light_brightness_override_ms) = millis();
           id(light_brightness_adjusting) = true;
           int v = id(light_brightness) - id(light_brightness_step);
-          id(light_brightness) = v < 0 ? 0 : v;
+          id(light_brightness) = v < 1 ? 1 : v;
       - script.execute: refresh_light_arc
       - script.execute: light_brightness_display_timeout
       - if:
@@ -292,41 +297,10 @@ lvgl:
                   id: lbl_light_name
                   align: CENTER
                   x: 0
-                  y: 43%
-                  width: 50%
+                  y: 31%
+                  width: 75%
                   text: ""
-                  text_font: font_menu_sub
+                  text_font: font_l
                   text_color: col_light_label_text
                   text_align: CENTER
                   long_mode: DOT
-
-              - obj:
-                  id: btn_dengguang
-                  align: CENTER
-                  x: 0
-                  y: 31%
-                  width: 15%
-                  height: 15%
-                  radius: 7%
-                  bg_color: col_light_bg
-                  bg_opa: COVER
-                  border_width: 2
-                  border_color: col_light_yellow
-                  border_opa: COVER
-                  shadow_width: 8
-                  shadow_color: col_light_yellow
-                  shadow_opa: 25%
-                  shadow_spread: 0
-                  clickable: true
-                  scrollbar_mode: "OFF"
-                  #scroll_dir: NONE
-                  on_click:
-                    - script.execute: toggle_light_onoff
-                  widgets:
-                    - label:
-                        id: lbl_light_toggle
-                        text: "\U000F0E4F"
-                        text_font: font_mdi_icons
-                        text_color: col_light_yellow
-                        align: CENTER
-
