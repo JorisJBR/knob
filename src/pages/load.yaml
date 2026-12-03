@@ -187,11 +187,9 @@ script:
           } else if (id(in_clock)) {
             id(timer_encoder_down).execute();
           } else if (id(in_air)) {
-            if (id(air_mode) == 0) {
-              id(air_temp_down).execute();
-            } else {
-              id(air_fan_down).execute();
-            }
+            id(air_temp_down).execute();
+          } else if (id(in_weather)) {
+            id(forecast_scroll_next).execute();
           } else if (id(in_music)) {
             id(music_volume_down).execute();
           } else if (id(in_todo)) {
@@ -210,11 +208,9 @@ script:
           } else if (id(in_clock)) {
             id(timer_encoder_up).execute();
           } else if (id(in_air)) {
-            if (id(air_mode) == 0) {
-              id(air_temp_up).execute();
-            } else {
-              id(air_fan_up).execute();
-            }
+            id(air_temp_up).execute();
+          } else if (id(in_weather)) {
+            id(forecast_scroll_previous).execute();
           } else if (id(in_music)) {
             id(music_volume_up).execute();
           } else if (id(in_todo)) {
