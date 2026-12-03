@@ -11,6 +11,21 @@ color:
     hex: "D8C16A"    # restrained wind accent
   - id: col_divider
     hex: "202A3C"
+
+font:
+  - file: "gfonts://DM+Sans"
+    id: font_weather_detail
+    size: 20
+    bpp: 4
+    glyphs: "0123456789:-/° "
+
+  - file:
+      type: web
+      url: https://raw.githubusercontent.com/Templarian/MaterialDesign-Webfont/master/fonts/materialdesignicons-webfont.ttf
+    id: font_weather_icon
+    size: 72
+    bpp: 4
+    glyphs: "\U000F0026\U000F0590\U000F0591\U000F0592\U000F0593\U000F0594\U000F0595\U000F0596\U000F0597\U000F0598\U000F0599\U000F059D\U000F059E\U000F059F\U000F067E"
     
 globals:
   - id: in_weather
@@ -19,6 +34,12 @@ globals:
   - id: forecast_type
     type: std::string
     initial_value: '"hourly"'
+  - id: forecast_count
+    type: int
+    initial_value: '0'
+  - id: forecast_scroll_index
+    type: int
+    initial_value: '0'
   - id: next_hour_temperature
     type: float
     initial_value: '0'
@@ -66,6 +87,7 @@ globals:
 script:
   - id: open_forecast
     then:
+      - globals.set: {id: in_menu, value: 'false'}
       - globals.set: {id: in_weather, value: 'true'}
       - lambda: 'id(active_page).publish_state("Weather");'
       - lvgl.page.show:
@@ -86,9 +108,45 @@ script:
     then:
       - lambda: 'id(forecast_type) = id(forecast_type) == "hourly" ? "daily" : "hourly";'
       - script.execute: get_forecast
+
+  - id: select_hourly_forecast
+    then:
+      - lambda: 'id(forecast_type) = "hourly";'
+      - script.execute: get_forecast
+
+  - id: select_daily_forecast
+    then:
+      - lambda: 'id(forecast_type) = "daily";'
+      - script.execute: get_forecast
+
+  - id: forecast_scroll_next
+    then:
+      - lambda: |-
+          const int scrollable_width = id(forecast_count) * 78 -
+            lv_obj_get_width(id(forecast_strip));
+          int max_index = (scrollable_width + 77) / 78;
+          if (max_index < 0) max_index = 0;
+          if (id(forecast_scroll_index) < max_index) {
+            id(forecast_scroll_index)++;
+            lv_obj_scroll_to_x(id(forecast_strip),
+              id(forecast_scroll_index) * 78, LV_ANIM_ON);
+          }
+
+  - id: forecast_scroll_previous
+    then:
+      - lambda: |-
+          if (id(forecast_scroll_index) > 0) {
+            id(forecast_scroll_index)--;
+            lv_obj_scroll_to_x(id(forecast_strip),
+              id(forecast_scroll_index) * 78, LV_ANIM_ON);
+          }
       
   - id: get_forecast
     then:
+      - lambda: |-
+          const bool hourly = id(forecast_type) == "hourly";
+          lv_label_set_text(id(lbl_forecast_datetime),
+            hourly ? "NEXT HOURS" : "NEXT DAYS");
       - homeassistant.action:
           action: weather.get_forecasts
           data:
@@ -100,8 +158,15 @@ script:
                 JsonObjectConst weather_response =
                     response["response"]["${weather_entity}"];
                 JsonArrayConst forecast = weather_response["forecast"];
+                lv_obj_set_scroll_dir(id(forecast_strip), LV_DIR_HOR);
+                lv_obj_set_scrollbar_mode(id(forecast_strip), LV_SCROLLBAR_MODE_OFF);
+                lv_obj_set_style_pad_all(id(forecast_strip), 0, LV_PART_MAIN);
+                lv_obj_clean(id(forecast_strip));
+                id(forecast_count) = static_cast<int>(forecast.size());
+                id(forecast_scroll_index) = 0;
 
                 if (forecast.isNull() || forecast.size() == 0) {
+                  id(forecast_count) = 0;
                   id(next_hour_condition) = "Forecast unavailable";
                   lv_label_set_text(
                     id(lbl_weather_condition),
@@ -109,7 +174,7 @@ script:
                   );
                   lv_label_set_text(id(lbl_weather_icon), "\U000F0590");
                   lv_label_set_text(id(lbl_weather), "--");
-                  lv_label_set_text(id(lbl_forecast_datetime), "--");
+                  lv_label_set_text(id(lbl_forecast_datetime), "NO FORECAST");
                   lv_label_set_text(id(lbl_forecast_low), "--");
                   lv_label_set_text(id(lbl_forecast_humidity), "--");
                   lv_label_set_text(id(lbl_forecast_pressure), "--");
@@ -144,26 +209,31 @@ script:
                 id(next_hour_datetime) =
                   next_hour["datetime"] | std::string("");
                 id(next_hour_condition) =
-                  next_hour["condition"] | std::string("unknown");
+                  id(ha_weather_condition).state;
 
                 static char buf_temperature[12];
-                snprintf(buf_temperature, sizeof(buf_temperature),
-                         "%.0f\xc2\xb0", id(next_hour_temperature));
+                if (isnan(id(ha_temperature).state)) {
+                  snprintf(buf_temperature, sizeof(buf_temperature), "--");
+                } else {
+                  snprintf(buf_temperature, sizeof(buf_temperature),
+                           "%.0f\xc2\xb0", id(ha_temperature).state);
+                }
                 lv_label_set_text(id(lbl_weather), buf_temperature);
 
+                std::string current_condition = id(ha_weather_condition).state;
+                for (char &character : current_condition) {
+                  if (character == '-') character = ' ';
+                }
+                if (!current_condition.empty() && current_condition[0] >= 'a' && current_condition[0] <= 'z') {
+                  current_condition[0] -= ('a' - 'A');
+                }
                 lv_label_set_text(
                   id(lbl_weather_condition),
-                  id(next_hour_condition).c_str()
+                  current_condition.c_str()
                 );
 
-                static char buf_datetime[24];
-                if (!id(next_hour_datetime).empty()) {
-                  snprintf(buf_datetime, sizeof(buf_datetime),
-                           "%.16s", id(next_hour_datetime).c_str());
-                } else {
-                  snprintf(buf_datetime, sizeof(buf_datetime), "--");
-                }
-                lv_label_set_text(id(lbl_forecast_datetime), buf_datetime);
+                lv_label_set_text(id(lbl_forecast_datetime),
+                  id(forecast_type) == "hourly" ? "NEXT HOURS" : "NEXT DAYS");
 
                 static char buf_low[12];
                 if (isnan(id(next_hour_templow))) {
@@ -292,11 +362,97 @@ script:
 
                 lv_label_set_text(id(lbl_weather_icon), icon);
 
+                auto forecast_icon = [](const std::string &condition) -> const char * {
+                  if (condition == "clear-night") return "\U000F0594";
+                  if (condition == "cloudy") return "\U000F0590";
+                  if (condition == "exceptional") return "\U000F0026";
+                  if (condition == "fog") return "\U000F0591";
+                  if (condition == "hail") return "\U000F0592";
+                  if (condition == "lightning") return "\U000F0593";
+                  if (condition == "lightning-rainy") return "\U000F067E";
+                  if (condition == "partlycloudy") return "\U000F0595";
+                  if (condition == "pouring") return "\U000F0596";
+                  if (condition == "rainy") return "\U000F0597";
+                  if (condition == "snowy") return "\U000F0598";
+                  if (condition == "snowy-rainy") return "\U000F0599";
+                  if (condition == "sunny") return "\U000F059D";
+                  if (condition == "windy") return "\U000F059E";
+                  if (condition == "windy-variant") return "\U000F059F";
+                  return "\U000F0590";
+                };
+
+                for (int i = 0; i < forecast.size(); i++) {
+                  JsonObjectConst item = forecast[i];
+                  std::string datetime = item["datetime"] | std::string("");
+                  std::string period = "--";
+                  if (id(forecast_type) == "hourly") {
+                    size_t separator = datetime.find('T');
+                    if (separator != std::string::npos && datetime.size() >= separator + 6) {
+                      period = datetime.substr(separator + 1, 5);
+                    }
+                  } else if (datetime.size() >= 10) {
+                    period = datetime.substr(5, 5);
+                  }
+                  std::string condition = item["condition"] | std::string("unknown");
+                  float temperature = item["temperature"] | NAN;
+                  float low = item["templow"] | NAN;
+                  char temperature_text[20];
+                  if (isnan(temperature)) {
+                    snprintf(temperature_text, sizeof(temperature_text), "--");
+                  } else if (id(forecast_type) == "daily" && !isnan(low)) {
+                    snprintf(temperature_text, sizeof(temperature_text),
+                             "%.0f\xc2\xb0/%.0f\xc2\xb0", temperature, low);
+                  } else {
+                    snprintf(temperature_text, sizeof(temperature_text),
+                             "%.0f\xc2\xb0", temperature);
+                  }
+
+                  lv_obj_t *item_container = lv_obj_create(id(forecast_strip));
+                  lv_obj_set_size(item_container, 78, 192);
+                  lv_obj_set_pos(item_container, i * 78, 0);
+                  lv_obj_set_style_bg_opa(item_container, LV_OPA_TRANSP, LV_PART_MAIN);
+                  lv_obj_set_style_border_width(item_container, 0, LV_PART_MAIN);
+                  lv_obj_set_style_pad_all(item_container, 0, LV_PART_MAIN);
+                  lv_obj_clear_flag(item_container, LV_OBJ_FLAG_SCROLLABLE);
+
+                  lv_obj_t *time_label = lv_label_create(item_container);
+                  lv_label_set_text(time_label, period.c_str());
+                  lv_obj_set_style_text_font(time_label,
+                    id(font_weather_detail)->get_lv_font(), LV_PART_MAIN);
+                  lv_obj_set_style_text_color(time_label,
+                    lv_color_hex(0x8EA0B8), LV_PART_MAIN);
+                  lv_obj_align(time_label, LV_ALIGN_TOP_MID, 0, 22);
+
+                  lv_obj_t *icon_label = lv_label_create(item_container);
+                  lv_label_set_text(icon_label, forecast_icon(condition));
+                  lv_obj_set_style_text_font(icon_label,
+                    id(font_mdi_icons)->get_lv_font(), LV_PART_MAIN);
+                  lv_obj_set_style_text_color(icon_label,
+                    lv_color_hex(0xD8C16A), LV_PART_MAIN);
+                  lv_obj_align(icon_label, LV_ALIGN_TOP_MID, 0, 64);
+
+                  lv_obj_t *temperature_label = lv_label_create(item_container);
+                  lv_label_set_text(temperature_label, temperature_text);
+                  lv_obj_set_style_text_font(temperature_label,
+                    id(font_weather_detail)->get_lv_font(), LV_PART_MAIN);
+                  lv_obj_set_style_text_color(temperature_label,
+                    lv_color_hex(0xE8A35B), LV_PART_MAIN);
+                  lv_obj_align(temperature_label, LV_ALIGN_TOP_MID, 0, 126);
+                }
+                lv_obj_update_layout(id(forecast_strip));
+                lv_obj_scroll_to_x(id(forecast_strip), 0, LV_ANIM_OFF);
+
 sensor:
   - platform: homeassistant
     id: ha_temperature
     entity_id: ${weather_entity}
     attribute: temperature
+    internal: true
+
+text_sensor:
+  - platform: homeassistant
+    id: ha_weather_condition
+    entity_id: ${weather_entity}
     internal: true
 
 lvgl:
@@ -309,57 +465,62 @@ lvgl:
         - globals.set: {id: in_weather, value: 'false'}      
       widgets:
         - label:
-            align: TOP_MID
-            y: 4%
-            text: "HOURLY FORECAST"
-            text_font: font_l
-            text_color: col_text_lbl
-
-        - label:
             id: lbl_forecast_datetime
-            align: TOP_MID
-            y: 10%
+            align: CENTER
+            y: -2%
             text_font: font_s
             text_color: col_text_lbl
-            text: "--"
+            text: "NEXT HOURS"
+
+        - obj:
+            id: forecast_strip
+            align: CENTER
+            y: 18%
+            width: 100%
+            height: 32%
+            bg_opa: TRANSP
+            border_width: 0
+            clickable: false
+            scrollbar_mode: "OFF"
 
         - label:
             id: lbl_weather_icon
             align: CENTER
-            x: -30%
-            y: -20%
-            text_font: font_mdi_icons
+            x: 0
+            y: -18%
+            text_font: font_weather_icon
             text_color: col_text_wind
             text: "\U000F0590"
 
         - label:
             id: lbl_weather
             align: CENTER
-            x: 14%
-            y: -20%
-            text_font: font_clock
+            x: 20%
+            y: -18%
+            text_font: font_l
             text_color: col_text_temp
             text: "--°"
 
         - label:
             id: lbl_weather_condition
-            align: CENTER
-            y: -1%
+            align: TOP_MID
+            y: 15%
             width: 82%
-            text_font: font_s
+            text_font: font_l
             text_color: col_text_wind
             text_align: CENTER
             text: "Loading forecast"
 
         - obj:
             align: CENTER
-            y: 3%
+            y: 8%
             width: 86%
             height: 1
             bg_color: col_divider
             border_width: 0
             clickable: false
             scrollbar_mode: "OFF"
+            hidden: true
 
         - label:
             align: CENTER
@@ -368,6 +529,7 @@ lvgl:
             text_font: font_s
             text_color: col_text_lbl
             text: "LOW"
+            hidden: true
 
         - label:
             id: lbl_forecast_low
@@ -377,6 +539,7 @@ lvgl:
             text_font: font_s
             text_color: col_text_temp
             text: "--"
+            hidden: true
 
         - label:
             align: CENTER
@@ -385,6 +548,7 @@ lvgl:
             text_font: font_s
             text_color: col_text_lbl
             text: "HUMIDITY"
+            hidden: true
 
         - label:
             id: lbl_forecast_humidity
@@ -394,6 +558,7 @@ lvgl:
             text_font: font_s
             text_color: col_text_hum
             text: "--"
+            hidden: true
 
         - label:
             align: CENTER
@@ -402,6 +567,7 @@ lvgl:
             text_font: font_s
             text_color: col_text_lbl
             text: "PRESSURE"
+            hidden: true
 
         - label:
             id: lbl_forecast_pressure
@@ -411,6 +577,7 @@ lvgl:
             text_font: font_s
             text_color: col_text_pres
             text: "--"
+            hidden: true
 
         - obj:
             align: CENTER
@@ -421,6 +588,7 @@ lvgl:
             border_width: 0
             clickable: false
             scrollbar_mode: "OFF"
+            hidden: true
 
         - label:
             align: CENTER
@@ -429,6 +597,7 @@ lvgl:
             text_font: font_s
             text_color: col_text_lbl
             text: "WIND"
+            hidden: true
 
         - label:
             id: lbl_forecast_wind
@@ -438,6 +607,7 @@ lvgl:
             text_font: font_s
             text_color: col_text_wind
             text: "--"
+            hidden: true
 
         - label:
             align: CENTER
@@ -446,6 +616,7 @@ lvgl:
             text_font: font_s
             text_color: col_text_lbl
             text: "RAIN"
+            hidden: true
 
         - label:
             id: lbl_forecast_rain
@@ -455,6 +626,7 @@ lvgl:
             text_font: font_s
             text_color: col_text_hum
             text: "--"
+            hidden: true
 
         - label:
             align: CENTER
@@ -463,6 +635,7 @@ lvgl:
             text_font: font_s
             text_color: col_text_lbl
             text: "RAIN %"
+            hidden: true
 
         - label:
             id: lbl_forecast_rainchance
@@ -472,6 +645,7 @@ lvgl:
             text_font: font_s
             text_color: col_text_hum
             text: "--"
+            hidden: true
 
         - label:
             align: CENTER
@@ -480,6 +654,7 @@ lvgl:
             text_font: font_s
             text_color: col_text_lbl
             text: "DIRECTION"
+            hidden: true
 
         - label:
             id: lbl_forecast_bearing
@@ -489,6 +664,7 @@ lvgl:
             text_font: font_s
             text_color: col_text_wind
             text: "--"
+            hidden: true
 
         - label:
             align: CENTER
@@ -497,6 +673,7 @@ lvgl:
             text_font: font_s
             text_color: col_text_lbl
             text: "CLOUD"
+            hidden: true
 
         - label:
             id: lbl_forecast_cloud
@@ -506,3 +683,4 @@ lvgl:
             text_font: font_s
             text_color: col_text_aqi
             text: "--"
+            hidden: true
