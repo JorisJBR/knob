@@ -19,6 +19,12 @@ font:
     bpp: 4
     glyphs: "0123456789:-/° "
 
+  - file: "gfonts://DM+Sans"
+    id: font_weather_weekday
+    size: 14
+    bpp: 4
+    glyphs: "MTWFS adehinorstuwy"
+
   - file:
       type: web
       url: https://raw.githubusercontent.com/Templarian/MaterialDesign-Webfont/master/fonts/materialdesignicons-webfont.ttf
@@ -34,12 +40,6 @@ globals:
   - id: forecast_type
     type: std::string
     initial_value: '"hourly"'
-  - id: forecast_count
-    type: int
-    initial_value: '0'
-  - id: forecast_scroll_index
-    type: int
-    initial_value: '0'
   - id: next_hour_temperature
     type: float
     initial_value: '0'
@@ -122,23 +122,22 @@ script:
   - id: forecast_scroll_next
     then:
       - lambda: |-
-          const int scrollable_width = id(forecast_count) * 78 -
-            lv_obj_get_width(id(forecast_strip));
-          int max_index = (scrollable_width + 77) / 78;
-          if (max_index < 0) max_index = 0;
-          if (id(forecast_scroll_index) < max_index) {
-            id(forecast_scroll_index)++;
-            lv_obj_scroll_to_x(id(forecast_strip),
-              id(forecast_scroll_index) * 78, LV_ANIM_ON);
+          const int scroll_x = lv_obj_get_scroll_x(id(forecast_strip));
+          const int max_scroll_x = scroll_x +
+            lv_obj_get_scroll_right(id(forecast_strip));
+          if (scroll_x < max_scroll_x) {
+            const int next_x = scroll_x + 78 < max_scroll_x
+              ? scroll_x + 78 : max_scroll_x;
+            lv_obj_scroll_to_x(id(forecast_strip), next_x, LV_ANIM_ON);
           }
 
   - id: forecast_scroll_previous
     then:
       - lambda: |-
-          if (id(forecast_scroll_index) > 0) {
-            id(forecast_scroll_index)--;
-            lv_obj_scroll_to_x(id(forecast_strip),
-              id(forecast_scroll_index) * 78, LV_ANIM_ON);
+          const int scroll_x = lv_obj_get_scroll_x(id(forecast_strip));
+          if (scroll_x > 0) {
+            const int previous_x = scroll_x > 78 ? scroll_x - 78 : 0;
+            lv_obj_scroll_to_x(id(forecast_strip), previous_x, LV_ANIM_ON);
           }
       
   - id: get_forecast
@@ -162,11 +161,8 @@ script:
                 lv_obj_set_scrollbar_mode(id(forecast_strip), LV_SCROLLBAR_MODE_OFF);
                 lv_obj_set_style_pad_all(id(forecast_strip), 0, LV_PART_MAIN);
                 lv_obj_clean(id(forecast_strip));
-                id(forecast_count) = static_cast<int>(forecast.size());
-                id(forecast_scroll_index) = 0;
 
                 if (forecast.isNull() || forecast.size() == 0) {
-                  id(forecast_count) = 0;
                   id(next_hour_condition) = "Forecast unavailable";
                   lv_label_set_text(
                     id(lbl_weather_condition),
@@ -381,6 +377,7 @@ script:
                   return "\U000F0590";
                 };
 
+                const int forecast_margin = 48;
                 for (int i = 0; i < forecast.size(); i++) {
                   JsonObjectConst item = forecast[i];
                   std::string datetime = item["datetime"] | std::string("");
@@ -391,7 +388,25 @@ script:
                       period = datetime.substr(separator + 1, 5);
                     }
                   } else if (datetime.size() >= 10) {
-                    period = datetime.substr(5, 5);
+                    static const char *weekdays[] = {
+                      "Saturday", "Sunday", "Monday", "Tuesday",
+                      "Wednesday", "Thursday", "Friday"
+                    };
+                    const int year = atoi(datetime.substr(0, 4).c_str());
+                    const int month = atoi(datetime.substr(5, 2).c_str());
+                    const int day = atoi(datetime.substr(8, 2).c_str());
+                    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+                      int adjusted_year = year;
+                      int adjusted_month = month;
+                      if (adjusted_month < 3) {
+                        adjusted_month += 12;
+                        adjusted_year--;
+                      }
+                      const int weekday = (day + 13 * (adjusted_month + 1) / 5 +
+                        adjusted_year + adjusted_year / 4 - adjusted_year / 100 +
+                        adjusted_year / 400) % 7;
+                      period = weekdays[weekday];
+                    }
                   }
                   std::string condition = item["condition"] | std::string("unknown");
                   float temperature = item["temperature"] | NAN;
@@ -409,7 +424,7 @@ script:
 
                   lv_obj_t *item_container = lv_obj_create(id(forecast_strip));
                   lv_obj_set_size(item_container, 78, 192);
-                  lv_obj_set_pos(item_container, i * 78, 0);
+                  lv_obj_set_pos(item_container, forecast_margin + i * 78, 0);
                   lv_obj_set_style_bg_opa(item_container, LV_OPA_TRANSP, LV_PART_MAIN);
                   lv_obj_set_style_border_width(item_container, 0, LV_PART_MAIN);
                   lv_obj_set_style_pad_all(item_container, 0, LV_PART_MAIN);
@@ -418,7 +433,9 @@ script:
                   lv_obj_t *time_label = lv_label_create(item_container);
                   lv_label_set_text(time_label, period.c_str());
                   lv_obj_set_style_text_font(time_label,
-                    id(font_weather_detail)->get_lv_font(), LV_PART_MAIN);
+                    id(forecast_type) == "hourly"
+                      ? id(font_weather_detail)->get_lv_font()
+                      : id(font_weather_weekday)->get_lv_font(), LV_PART_MAIN);
                   lv_obj_set_style_text_color(time_label,
                     lv_color_hex(0x8EA0B8), LV_PART_MAIN);
                   lv_obj_align(time_label, LV_ALIGN_TOP_MID, 0, 22);
@@ -439,6 +456,13 @@ script:
                     lv_color_hex(0xE8A35B), LV_PART_MAIN);
                   lv_obj_align(temperature_label, LV_ALIGN_TOP_MID, 0, 126);
                 }
+                lv_obj_t *trailing_margin = lv_obj_create(id(forecast_strip));
+                lv_obj_set_size(trailing_margin, forecast_margin, 1);
+                lv_obj_set_pos(trailing_margin,
+                  forecast_margin + forecast.size() * 78, 0);
+                lv_obj_set_style_bg_opa(trailing_margin, LV_OPA_TRANSP, LV_PART_MAIN);
+                lv_obj_set_style_border_width(trailing_margin, 0, LV_PART_MAIN);
+                lv_obj_clear_flag(trailing_margin, LV_OBJ_FLAG_SCROLLABLE);
                 lv_obj_update_layout(id(forecast_strip));
                 lv_obj_scroll_to_x(id(forecast_strip), 0, LV_ANIM_OFF);
 
