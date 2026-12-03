@@ -26,8 +26,12 @@ font:
 color:
   - id: col_air_bg
     hex: "000000"
-  - id: col_air_btn_bg
-    hex: "121829"
+  - id: col_air_track
+    hex: "EAEAEA"
+  - id: col_air_text
+    hex: "FFFFFF"
+  - id: col_air_subtext
+    hex: "666666"
   - id: col_air_heat
     hex: "FF9800"
   - id: col_air_cool
@@ -218,11 +222,27 @@ script:
           if (isnan(ct)) ct = (float)(t / 2);
 
           static char sbuf[40];
-          snprintf(sbuf, sizeof(sbuf), "Current  %.1f\xc2\xb0", ct);
+          snprintf(sbuf, sizeof(sbuf), "Currently  %.1f\xc2\xb0" "C", ct);
           lv_label_set_text(id(lbl_air_info), sbuf);
 
           std::string hvac_mode = id(ha_air_hvac_mode).state;
-          lv_label_set_text(id(lbl_air_hvac_mode), hvac_mode.c_str());
+          std::string mode_label = hvac_mode;
+          if (hvac_mode == "heat") {
+            mode_label = "Verwarmen";
+          } else if (hvac_mode == "cool") {
+            mode_label = "Koelen";
+          } else if (hvac_mode == "auto") {
+            mode_label = "Auto";
+          } else if (hvac_mode == "off") {
+            mode_label = "Uit";
+          } else if (hvac_mode == "heat_cool") {
+            mode_label = "Verwarmen/koelen";
+          } else if (hvac_mode == "dry") {
+            mode_label = "Drogen";
+          } else if (hvac_mode == "fan_only") {
+            mode_label = "Ventileren";
+          }
+          lv_label_set_text(id(lbl_air_hvac_mode), mode_label.c_str());
 
           lv_color_t mode_color = lv_color_hex(0x9E9E9E);
           if (hvac_mode == "heat") {
@@ -233,7 +253,7 @@ script:
             mode_color = lv_color_hex(0x4CAF50);
           }
           lv_obj_set_style_arc_color(id(air_set_arc), mode_color, LV_PART_INDICATOR);
-          lv_obj_set_style_bg_color(id(air_set_arc), mode_color, LV_PART_KNOB);
+          lv_obj_set_style_border_color(id(air_set_arc), mode_color, LV_PART_KNOB);
           lv_obj_set_style_border_color(id(btn_air_mode), mode_color, LV_PART_MAIN);
           lv_obj_set_style_text_color(id(lbl_air_hvac_mode), mode_color, LV_PART_MAIN);
 
@@ -270,71 +290,71 @@ lvgl:
                   align: CENTER
                   x: 0
                   y: 0
-                  width: 85%
-                  height: 85%
-                  rotation: 270
+                  width: 86%
+                  height: 86%
+                  rotation: 135
                   start_angle: 0
                   end_angle: 270
                   min_value: 34
                   max_value: 52
                   value: 40
-                  arc_color: 0x000000
-                  arc_opa: TRANSP
-                  arc_width: 4
+                  arc_color: col_air_track
+                  arc_opa: COVER
+                  arc_width: 22
                   arc_rounded: true
                   adjustable: false
                   clickable: false
                   indicator:
                     arc_color: col_air_off
-                    arc_width: 4
+                    arc_width: 22
                     arc_opa: COVER
                     arc_rounded: true
                   knob:
-                    bg_color: col_air_off
+                    bg_color: col_air_bg
                     bg_opa: COVER
-                    border_width: 0
-                    width: 10
-                    height: 10
-                    radius: 5
+                    border_width: 4
+                    border_color: col_air_off
+                    width: 28
+                    height: 28
+                    radius: 14
 
               - label:
                   id: lbl_air_temp
                   align: CENTER
-                  y: -20%
+                  y: 0%
                   text: "24"
                   text_font: font_air_temp
-                  text_color: 0xFFFFFF
+                  text_color: col_air_text
                   text_align: CENTER
 
               - label:
                   id: lbl_air_temp_degree
                   align: CENTER
                   x: 20%
-                  y: -24%
+                  y: -4%
                   text: "°"
                   text_font: font_air_degree
-                  text_color: 0xFFFFFF
+                  text_color: col_air_text
                   text_align: CENTER
 
               - label:
                   id: lbl_air_info
                   align: CENTER
-                  y: 1%
-                  text: "Currently 22.0\xc2\xb0"
+                  y: 30%
+                  text: "Currently 22.0\xc2\xb0C"
                   text_font: font_air_label
-                  text_color: 0x5A7598
+                  text_color: col_air_subtext
                   text_align: CENTER
 
               - obj:
                   id: btn_air_mode
-                  align: BOTTOM_MID
-                  y: -13%
-                  width: 48%
-                  height: 13%
-                  radius: 18
-                  bg_color: col_air_btn_bg
-                  bg_opa: COVER
-                  border_width: 2
+                  align: CENTER
+                  y: -17%
+                  width: 70%
+                  height: 12%
+                  radius: 0
+                  bg_opa: TRANSP
+                  border_width: 0
                   border_color: col_air_off
                   clickable: true
                   scrollbar_mode: "OFF"
@@ -344,6 +364,7 @@ lvgl:
                     - label:
                         id: lbl_air_hvac_mode
                         align: CENTER
-                        text: "auto"
+                        text: "Verwarmen"
                         text_font: font_air_label
-                        text_color: 0xFFFFFF
+                        text_color: col_air_off
+
