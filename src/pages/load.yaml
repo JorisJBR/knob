@@ -189,7 +189,7 @@ script:
           } else if (id(in_air)) {
             id(air_temp_down).execute();
           } else if (id(in_weather)) {
-            id(forecast_scroll_next).execute();
+            id(forecast_scroll_previous).execute();
           } else if (id(in_music)) {
             id(music_volume_down).execute();
           } else if (id(in_todo)) {
@@ -210,7 +210,7 @@ script:
           } else if (id(in_air)) {
             id(air_temp_up).execute();
           } else if (id(in_weather)) {
-            id(forecast_scroll_previous).execute();
+            id(forecast_scroll_next).execute();
           } else if (id(in_music)) {
             id(music_volume_up).execute();
           } else if (id(in_todo)) {

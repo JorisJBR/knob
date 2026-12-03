@@ -116,7 +116,6 @@ script:
           id(in_clock) = true;
           id(in_todo) = false;
           id(in_light) = false;
-          id(in_colorpicker) = false;
           id(in_air) = false;
           id(in_music) = false;
           id(in_weather) = false;
