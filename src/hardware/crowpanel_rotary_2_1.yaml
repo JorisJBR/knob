@@ -166,6 +166,7 @@ display:
       - delay 100ms                    # Wait for display to wake up
       - [0x29]                        # Turn on display
       - delay 50ms                    # Wait for display to activate
+
 # GT911 Touchscreen Controller
 touchscreen:
     platform: cst816
@@ -189,6 +190,7 @@ touchscreen:
 light:
   - platform: monochromatic
     name: Backlight
+    internal: true
     output: backlight_output
     id: display_backlight
     default_transition_length: 0s
@@ -199,6 +201,7 @@ sensor:
   - platform: rotary_encoder
     name: Dial
     id: encoder
+    internal: true
     pin_a:
       number: GPIO42
       mode: INPUT_PULLUP
@@ -210,7 +213,6 @@ sensor:
     # filters:
     #   - debounce: 20ms
     resolution: 1
-    internal: true
     on_clockwise:
       - lvgl.resume:
       - script.execute: rotate_anticlockwise
@@ -223,6 +225,7 @@ binary_sensor:
   - platform: gpio
     name: Button
     id: front_button
+    internal: true
     pin:
       pcf8574: pcf
       number: 5
