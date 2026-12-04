@@ -1,7 +1,4 @@
 globals:
-  - id: in_energy
-    type: bool
-    initial_value: 'false'
   - id: energy_price
     type: float
     initial_value: 'NAN'
@@ -12,7 +9,13 @@ globals:
 font:
   - file: "gfonts://DM+Sans"
     id: font_energy_lbl
-    size: 24
+    size: 26
+    bpp: 4
+    glyphs: >-
+      !"#$%&'()*+,-./ 0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz{|}~°€
+  - file: "gfonts://DM+Sans"
+    id: font_energy_price
+    size: 56
     bpp: 4
     glyphs: >-
       !"#$%&'()*+,-./ 0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz{|}~°€
@@ -20,13 +23,16 @@ font:
 script:
   - id: open_energy
     then:
-      - globals.set: {id: in_energy, value: 'true'}
-      - globals.set: {id: in_menu, value: 'false'}
-      - lambda: 'id(active_page).publish_state("Energy");'
       - lvgl.page.show:
           id: page_energy
           animation: MOVE_LEFT
+
+  - id: refresh_energy_display
+    then:
       - lambda: |-
+          if (id(active_page).current_option().str() != "Energy" || id(in_menu) || id(in_notification))
+            return;
+
           char value[32];
           if (isnan(id(energy_price))) {
             lv_label_set_text(id(lbl_energy_price), "--");
@@ -34,12 +40,30 @@ script:
             snprintf(value, sizeof(value), "%.2f ${energy_currency}", id(energy_price));
             lv_label_set_text(id(lbl_energy_price), value);
           }
+
+          const float price = id(energy_price);
+          const lv_color_t price_color = isnan(price)
+              ? lv_color_hex(0x6B7FCC)
+              : price <= 0.0f ? lv_color_hex(0x41B3FF)
+              : price <= 0.20f ? lv_color_hex(0x45D483)
+              : price <= 0.35f ? lv_color_hex(0xF5C84C)
+              : lv_color_hex(0xF0645A);
+          lv_obj_set_style_text_color(id(lbl_energy_price), price_color, LV_PART_MAIN);
+
           if (isnan(id(energy_usage))) {
             lv_label_set_text(id(lbl_energy_usage), "--");
+            lv_arc_set_value(id(arc_energy_usage), 0);
           } else {
-            snprintf(value, sizeof(value), "%.2f ${energy_usage_unit}", id(energy_usage));
+            snprintf(value, sizeof(value), "%.0f ${energy_usage_unit}", id(energy_usage));
             lv_label_set_text(id(lbl_energy_usage), value);
+            lv_arc_set_value(id(arc_energy_usage), (int) fminf(5000.0f, fmaxf(0.0f, id(energy_usage))));
           }
+
+          const float usage = id(energy_usage);
+          const lv_color_t color = isnan(usage) || usage < 500.0f
+              ? lv_color_hex(0x45D483)
+              : usage < 2500.0f ? lv_color_hex(0xF5C84C) : lv_color_hex(0xF0645A);
+          lv_obj_set_style_arc_color(id(arc_energy_usage), color, LV_PART_INDICATOR);
 
 sensor:
   - platform: homeassistant
@@ -49,11 +73,7 @@ sensor:
     on_value:
       - lambda: |-
           id(energy_price) = x;
-          if (id(in_energy)) {
-            char value[32];
-            snprintf(value, sizeof(value), "%.3f ${energy_currency}", x);
-            lv_label_set_text(id(lbl_energy_price), value);
-          }
+      - script.execute: refresh_energy_display
 
   - platform: homeassistant
     id: ha_energy_usage
@@ -62,11 +82,7 @@ sensor:
     on_value:
       - lambda: |-
           id(energy_usage) = x;
-          if (id(in_energy)) {
-            char value[32];
-            snprintf(value, sizeof(value), "%.2f ${energy_usage_unit}", x);
-            lv_label_set_text(id(lbl_energy_usage), value);
-          }
+      - script.execute: refresh_energy_display
 
 lvgl:
   pages:
@@ -74,60 +90,56 @@ lvgl:
       bg_color: col_bg
       bg_opa: COVER
       scrollbar_mode: "OFF"
-      on_unload:
-        - globals.set: {id: in_energy, value: 'false'}      
+      on_load:
+        - lambda: 'id(active_page).publish_state("Energy");'
+        - script.execute: refresh_energy_display
       widgets:
         - label:
-            align: TOP_MID
-            y: 6%
-            text: "ENERGY"
-            text_font: font_l
+            align: CENTER
+            y: -15%
+            text: "CURRENT PRICE"
+            text_font: font_s
             text_color: col_text_lbl
 
-        - obj:
+        - arc:
+            id: arc_energy_usage
             align: CENTER
-            y: -18%
-            width: 78%
-            height: 24%
-            radius: 24
-            bg_color: 0x1A2030
-            border_width: 0
-            pad_all: 12
+            width: 88%
+            height: 88%
+            rotation: 135
+            start_angle: 0
+            end_angle: 270
+            min_value: 0
+            max_value: 5000
+            value: 0
+            arc_color: 0x202938
+            arc_width: 14
+            arc_opa: COVER
+            arc_rounded: true
+            adjustable: false
             clickable: false
-            widgets:
-              - label:
-                  align: TOP_LEFT
-                  text: "Current price"
-                  text_font: font_s
-                  text_color: col_text_lbl
-              - label:
-                  id: lbl_energy_price
-                  align: LEFT_MID
-                  y: 12
-                  text: "--"
-                  text_font: font_energy_lbl
-                  text_color: 0xFFC76A
+            indicator:
+              arc_color: 0x45D483
+              arc_width: 14
+              arc_opa: COVER
+              arc_rounded: true
+            knob:
+              bg_opa: TRANSP
+              border_width: 0
+              width: 0
 
-        - obj:
+        - label:
+            id: lbl_energy_price
             align: CENTER
-            y: 9%
-            width: 78%
-            height: 24%
-            radius: 24
-            bg_color: 0x1A2030
-            border_width: 0
-            pad_all: 12
-            clickable: false
-            widgets:
-              - label:
-                  align: TOP_LEFT
-                  text: "Live usage"
-                  text_font: font_s
-                  text_color: col_text_lbl
-              - label:
-                  id: lbl_energy_usage
-                  align: LEFT_MID
-                  y: 12
-                  text: "--"
-                  text_font: font_energy_lbl
-                  text_color: 0x79D7FF
+            y: 0
+            text: "--"
+            text_font: font_energy_price
+            text_color: col_text_pri
+
+        - label:
+            id: lbl_energy_usage
+            align: CENTER
+            y: 43%
+            text: "--"
+            text_font: font_energy_lbl
+            text_color: col_text_pri

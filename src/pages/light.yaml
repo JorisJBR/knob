@@ -36,9 +36,6 @@ globals:
   - id: light_brightness_override_ms
     type: uint32_t
     initial_value: '0'
-  - id: in_light
-    type: bool
-    initial_value: 'false'
   - id: light_on
     type: bool
     initial_value: 'false'
@@ -89,10 +86,6 @@ text_sensor:
 script:
   - id: open_light
     then:
-      - globals.set: {id: in_light, value: 'true'}
-      - globals.set: {id: in_menu, value: 'false'}
-      - script.execute: refresh_light_arc
-      - lambda: 'id(active_page).publish_state("Light");'
       - lvgl.page.show:
           id: page_light
           animation: MOVE_LEFT
@@ -112,7 +105,6 @@ script:
 
   - id: close_light
     then:
-      - globals.set: {id: in_light, value: 'false'}
       - script.execute: open_menu
 
   - id: toggle_light_onoff
@@ -208,10 +200,9 @@ lvgl:
       bg_opa: COVER
       scrollbar_mode: "OFF"
       on_load:
+        - lambda: 'id(active_page).publish_state("Light");'
         - lambda: lv_obj_remove_flag(lv_scr_act(), LV_OBJ_FLAG_SCROLLABLE);
         - script.execute: refresh_light_arc
-      on_unload:
-        - globals.set: {id: in_light, value: 'false'}      
       widgets:
         - obj:
             align: CENTER

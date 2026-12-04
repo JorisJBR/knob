@@ -51,9 +51,6 @@ globals:
   - id: air_temp_max
     type: int
     initial_value: '70'
-  - id: in_air
-    type: bool
-    initial_value: 'false'
   - id: air_hvac_modes
     type: std::vector<std::string>
     restore_value: false
@@ -165,17 +162,12 @@ text_sensor:
 script:
   - id: open_air
     then:
-      - globals.set: {id: in_air, value: 'true'}
-      - globals.set: {id: in_menu, value: 'false'}
-      - script.execute: refresh_air
-      - lambda: 'id(active_page).publish_state("Climate");'
       - lvgl.page.show:
           id: page_air
           animation: MOVE_LEFT
 
   - id: close_air
     then:
-      - globals.set: {id: in_air, value: 'false'}
       - script.execute: open_menu
 
   - id: air_temp_up
@@ -298,9 +290,8 @@ lvgl:
       bg_opa: COVER
       scrollbar_mode: "OFF"
       on_load:
+        - lambda: 'id(active_page).publish_state("Climate");'
         - script.execute: refresh_air
-      on_unload:
-        - globals.set: {id: in_air, value: 'false'}
       widgets:
         - obj:
             align: TOP_LEFT
