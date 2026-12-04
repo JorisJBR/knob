@@ -9,13 +9,13 @@ globals:
 font:
   - file: "gfonts://DM+Sans"
     id: font_energy_lbl
-    size: 26
+    size: 46
     bpp: 4
     glyphs: >-
       !"#$%&'()*+,-./ 0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz{|}~°€
   - file: "gfonts://DM+Sans"
     id: font_energy_price
-    size: 56
+    size: 80
     bpp: 4
     glyphs: >-
       !"#$%&'()*+,-./ 0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz{|}~°€
