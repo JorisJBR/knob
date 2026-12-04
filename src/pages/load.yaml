@@ -35,6 +35,12 @@ globals:
   - id: ha_connected
     type: bool
     initial_value: 'false'
+  - id: encoder_last_detent_ms
+    type: uint32_t
+    initial_value: '0'
+  - id: encoder_step_multiplier
+    type: int
+    initial_value: '1'
 
 interval:
   - interval: 400ms
@@ -107,6 +113,24 @@ script:
             id(refresh_light_state).execute();
           }
 
+  - id: encoder_update_speed
+    then:
+      - lambda: |-
+          if (!(id(in_light) || id(in_clock) || id(in_air) || id(in_music))) {
+            id(encoder_last_detent_ms) = 0;
+            id(encoder_step_multiplier) = 1;
+            return;
+          }
+
+          uint32_t now = millis();
+          uint32_t elapsed = now - id(encoder_last_detent_ms);
+          id(encoder_last_detent_ms) = now;
+
+          if (elapsed < 80) id(encoder_step_multiplier) = 8;
+          else if (elapsed < 160) id(encoder_step_multiplier) = 4;
+          else if (elapsed < 240) id(encoder_step_multiplier) = 2;
+          else id(encoder_step_multiplier) = 1;
+
   - id: double_click
     then:
       - if:
@@ -178,6 +202,7 @@ script:
 
   - id: rotate_anticlockwise
     then:
+      - script.execute: encoder_update_speed
       - lambda: |-
           if (id(in_menu)) {
             id(menu_scroll_up).execute();
@@ -199,6 +224,7 @@ script:
 
   - id: rotate_clockwise
     then:
+      - script.execute: encoder_update_speed
       - lambda: |-
           if (id(in_menu)) {
             id(menu_scroll_down).execute();

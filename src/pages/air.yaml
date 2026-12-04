@@ -45,6 +45,12 @@ globals:
   - id: air_temp
     type: int
     initial_value: '40'   # stored as 2x degrees
+  - id: air_temp_min
+    type: int
+    initial_value: '30'
+  - id: air_temp_max
+    type: int
+    initial_value: '70'
   - id: in_air
     type: bool
     initial_value: 'false'
@@ -72,6 +78,30 @@ sensor:
           if (isnan(x)) return;
           if ((int32_t)(id(air_temp_override_until_ms) - millis()) > 0) return;
           id(air_temp) = (int)(x * 2.0f + 0.5f);
+      - script.execute: refresh_air
+
+  - platform: homeassistant
+    id: ha_air_min_temp
+    entity_id: ${climate_entity}
+    attribute: min_temp
+    internal: true
+    on_value:
+      - lambda: |-
+          if (isnan(x)) return;
+          id(air_temp_min) = (int)(x * 2.0f + 0.5f);
+          if (id(air_temp) < id(air_temp_min)) id(air_temp) = id(air_temp_min);
+      - script.execute: refresh_air
+
+  - platform: homeassistant
+    id: ha_air_max_temp
+    entity_id: ${climate_entity}
+    attribute: max_temp
+    internal: true
+    on_value:
+      - lambda: |-
+          if (isnan(x)) return;
+          id(air_temp_max) = (int)(x * 2.0f + 0.5f);
+          if (id(air_temp) > id(air_temp_max)) id(air_temp) = id(air_temp_max);
       - script.execute: refresh_air
 
   - platform: homeassistant
@@ -151,8 +181,8 @@ script:
   - id: air_temp_up
     then:
       - lambda: |-
-          int v = id(air_temp) + 2;
-          if (v > 52) v = 52;  // 26C
+          int v = id(air_temp) + id(encoder_step_multiplier);
+          if (v > id(air_temp_max)) v = id(air_temp_max);
           id(air_temp) = v;
           id(air_temp_override_until_ms) = millis() + 2000;
       - script.execute: refresh_air
@@ -161,8 +191,8 @@ script:
   - id: air_temp_down
     then:
       - lambda: |-
-          int v = id(air_temp) - 2;
-          if (v < 34) v = 34;  // 17C
+          int v = id(air_temp) - id(encoder_step_multiplier);
+          if (v < id(air_temp_min)) v = id(air_temp_min);
           id(air_temp) = v;
           id(air_temp_override_until_ms) = millis() + 2000;
       - script.execute: refresh_air
@@ -257,6 +287,7 @@ script:
           lv_obj_set_style_border_color(id(btn_air_mode), mode_color, LV_PART_MAIN);
           lv_obj_set_style_text_color(id(lbl_air_hvac_mode), mode_color, LV_PART_MAIN);
 
+          lv_arc_set_range(id(air_set_arc), id(air_temp_min), id(air_temp_max));
           lv_arc_set_value(id(air_set_arc), t);
           lv_obj_set_style_opa(id(btn_air_mode), id(air_hvac_modes).size() < 2 ? 100 : 255, LV_PART_MAIN);
 
@@ -295,8 +326,8 @@ lvgl:
                   rotation: 135
                   start_angle: 0
                   end_angle: 270
-                  min_value: 34
-                  max_value: 52
+                  min_value: 30
+                  max_value: 70
                   value: 40
                   arc_color: col_air_track
                   arc_opa: COVER

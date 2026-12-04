@@ -138,7 +138,7 @@ script:
       - lambda: |-
           id(light_brightness_override_ms) = millis();
           id(light_brightness_adjusting) = true;
-          int v = id(light_brightness) + id(light_brightness_step);
+          int v = id(light_brightness) + id(light_brightness_step) * id(encoder_step_multiplier);
           id(light_brightness) = v > 100 ? 100 : v;
       - script.execute: refresh_light_arc
       - script.execute: apply_light_brightness
@@ -150,7 +150,7 @@ script:
       - lambda: |-
           id(light_brightness_override_ms) = millis();
           id(light_brightness_adjusting) = true;
-          int v = id(light_brightness) - id(light_brightness_step);
+          int v = id(light_brightness) - id(light_brightness_step) * id(encoder_step_multiplier);
           id(light_brightness) = v < 1 ? 1 : v;
       - script.execute: refresh_light_arc
       - script.execute: light_brightness_display_timeout
