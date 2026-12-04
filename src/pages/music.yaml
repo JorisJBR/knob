@@ -4,8 +4,7 @@ substitutions:
   icon_pause: "\U0000F04C"
   icon_forward: "\U0000F051"
   icon_backward: "\U0000F048"
-  icon_music: "\U000F075A"
-  icon_volume: "\U0000F028"
+  icon_volume: "\U000F057E"
 
 font:
   - file:
@@ -38,11 +37,89 @@ text_sensor:
   - platform: homeassistant
     id: media_player_title
     entity_id: ${music_player_entity}
-    attribute: title
+    attribute: media_title
     on_value:
       - lambda: |-
-          lv_label_set_text(id(lbl_music_title),
-            x.empty() || x == "unknown" ? "Ready to Play" : x.c_str());
+          std::string title = x;
+          if (title.empty() || title == "unknown") title = id(media_player_source).state;
+          if (title == "unknown") title.clear();
+          lv_label_set_text(id(lbl_music_title), title.c_str());
+
+  - platform: homeassistant
+    id: media_player_artist
+    entity_id: ${music_player_entity}
+    attribute: media_artist
+    on_value:
+      - lambda: |-
+          if (x.empty() || x == "unknown") {
+            lv_obj_add_flag(id(lbl_music_artist), LV_OBJ_FLAG_HIDDEN);
+          } else {
+            lv_label_set_text(id(lbl_music_artist), x.c_str());
+            lv_obj_clear_flag(id(lbl_music_artist), LV_OBJ_FLAG_HIDDEN);
+          }
+
+  - platform: homeassistant
+    id: media_player_sources
+    entity_id: ${music_player_entity}
+    attribute: source_list
+    on_value:
+      - lambda: |-
+          id(music_sources).clear();
+          if (x.empty() || x == "unknown" || x == "[]") return;
+          std::string item;
+          char quote = 0;
+          bool escaped = false;
+          auto append_item = [&]() {
+            if (item.empty()) return;
+            id(music_sources).push_back(item);
+            item.clear();
+          };
+          for (char c : x) {
+            if (escaped) {
+              item += c;
+              escaped = false;
+            } else if (quote && c == '\\') {
+              escaped = true;
+            } else if (quote) {
+              if (c == quote) quote = 0;
+              else item += c;
+            } else if (c == '\'' || c == '"') {
+              quote = c;
+            } else if (c == ',') {
+              append_item();
+            } else if (c != '[' && c != ']') {
+              if (!(item.empty() && c == ' ')) item += c;
+            }
+          }
+          append_item();
+          if (!id(music_source_selecting) || id(music_source_index) < 0) {
+            for (size_t index = 0; index < id(music_sources).size(); index++) {
+              if (id(music_sources)[index] == id(media_player_source).state) {
+                id(music_source_index) = index;
+                break;
+              }
+            }
+          }
+      - script.execute: refresh_music_source_overlay
+
+  - platform: homeassistant
+    id: media_player_source
+    entity_id: ${music_player_entity}
+    attribute: source
+    on_value:
+      - lambda: |-
+          if (!id(music_source_selecting) || id(music_source_index) < 0) {
+            for (size_t index = 0; index < id(music_sources).size(); index++) {
+              if (id(music_sources)[index] == x) {
+                id(music_source_index) = index;
+                break;
+              }
+            }
+          }
+          if (id(media_player_title).state.empty() || id(media_player_title).state == "unknown") {
+            lv_label_set_text(id(lbl_music_title), x == "unknown" ? "" : x.c_str());
+          }
+      - script.execute: refresh_music_source_overlay
 
   - platform: homeassistant
     id: media_player_status
@@ -50,18 +127,13 @@ text_sensor:
     on_value:
       - lambda: |-
           ESP_LOGD("Media Player", "Read media player status: %s", x.c_str());
-          if ( x == "idle" || x == "paused"
-              || x == "unavailable" || x == "off"
-              || x == "unknown" )
-          {
+          if (x == "idle" || x == "paused" || x == "unavailable" || x == "off" || x == "unknown") {
             id(music_playing) = false;
             lv_label_set_text(id(play_label), "${icon_play}");
-          }
-          else if ( x == "playing" || x == "buffering" ) {
+          } else if (x == "playing" || x == "buffering") {
             id(music_playing) = true;
             lv_label_set_text(id(play_label), "${icon_pause}");
           }
-          // read track progress and duration when state change (HA reports seconds)
           float pos_s = id(ha_media_position).state;
           float dur_s = id(ha_media_duration).state;
           int progress = isnan(pos_s) ? 0 : (int)(pos_s * 1000.0f + 0.5f);
@@ -153,6 +225,18 @@ globals:
     type: uint32_t
     restore_value: false
     initial_value: '0'
+  - id: music_sources
+    type: std::vector<std::string>
+    restore_value: false
+    initial_value: 'std::vector<std::string>()'
+  - id: music_source_index
+    type: int
+    restore_value: false
+    initial_value: '0'
+  - id: music_source_selecting
+    type: bool
+    restore_value: false
+    initial_value: 'false'
 
 script:
   - id: open_music
@@ -180,6 +264,95 @@ script:
           action: media_player.media_previous_track
           data:
             entity_id: ${music_player_entity}
+
+  - id: refresh_music_source_overlay
+    then:
+      - lambda: |-
+          if (!id(music_source_selecting)) return;
+          if (id(music_sources).empty()) {
+            lv_label_set_text(id(lbl_music_source_selected), "LOADING SOURCES...");
+            lv_label_set_text(id(lbl_music_source_counter), "");
+            lv_obj_add_flag(id(row_music_source_previous), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_add_flag(id(row_music_source_next), LV_OBJ_FLAG_HIDDEN);
+            return;
+          }
+          int count = id(music_sources).size();
+          int index = id(music_source_index);
+          if (index < 0 || index >= count) {
+            lv_label_set_text(id(lbl_music_source_selected), "SOURCE UNKNOWN");
+            char counter[16];
+            snprintf(counter, sizeof(counter), "? / %d", count);
+            lv_label_set_text(id(lbl_music_source_counter), counter);
+            lv_obj_add_flag(id(row_music_source_previous), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_add_flag(id(row_music_source_next), LV_OBJ_FLAG_HIDDEN);
+            return;
+          }
+          id(music_source_index) = index;
+          int previous = (index + count - 1) % count;
+          int next = (index + 1) % count;
+          lv_label_set_text(id(lbl_music_source_previous), id(music_sources)[previous].c_str());
+          lv_label_set_text(id(lbl_music_source_selected), id(music_sources)[index].c_str());
+          lv_label_set_text(id(lbl_music_source_next), id(music_sources)[next].c_str());
+          char counter[32];
+          snprintf(counter, sizeof(counter), "%d / %d", index + 1, count);
+          lv_label_set_text(id(lbl_music_source_counter), counter);
+          if (count < 2) {
+            lv_obj_add_flag(id(row_music_source_previous), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_add_flag(id(row_music_source_next), LV_OBJ_FLAG_HIDDEN);
+          } else {
+            lv_obj_clear_flag(id(row_music_source_previous), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_clear_flag(id(row_music_source_next), LV_OBJ_FLAG_HIDDEN);
+          }
+
+  - id: open_music_source_selector
+    then:
+      - if:
+          condition:
+            lambda: |-
+              return id(active_page).current_option().str() == "Music"
+                && !id(in_menu) && !id(in_notification);
+          then:
+            - globals.set:
+                id: music_source_selecting
+                value: 'true'
+            - lambda: |-
+                id(music_source_index) = -1;
+                for (size_t index = 0; index < id(music_sources).size(); index++) {
+                  if (id(music_sources)[index] == id(media_player_source).state) {
+                    id(music_source_index) = index;
+                    break;
+                  }
+                }
+                lv_obj_clear_flag(id(music_source_overlay), LV_OBJ_FLAG_HIDDEN);
+            - script.execute: refresh_music_source_overlay
+            - homeassistant.action:
+                action: homeassistant.update_entity
+                data:
+                  entity_id: ${music_player_entity}
+
+  - id: confirm_music_source
+    then:
+      - if:
+          condition:
+            lambda: |-
+              return id(music_source_selecting) && id(music_source_index) >= 0
+                && id(music_source_index) < id(music_sources).size();
+          then:
+            - homeassistant.action:
+                action: media_player.select_source
+                data:
+                  entity_id: ${music_player_entity}
+                data_template:
+                  source: !lambda |-
+                    int index = id(music_source_index);
+                    if (index < 0 || index >= id(music_sources).size()) return std::string();
+                    return id(music_sources)[index];
+            - globals.set:
+                id: music_source_selecting
+                value: 'false'
+            - lambda: |-
+                lv_obj_add_flag(id(music_source_overlay), LV_OBJ_FLAG_HIDDEN);
+            - script.execute: refresh_music_source_overlay
 
   - id: play_toggle
     then:
@@ -248,14 +421,10 @@ script:
     then:
       - lambda: |-
           int v = id(music_volume);
-          auto off = lv_color_hex(0x000000);
-          lv_obj_set_style_bg_color(id(vol_bar_1), v >  0 ? lv_color_hex(0xA98FFF) : off, 0);
-          lv_obj_set_style_bg_color(id(vol_bar_2), v > 14 ? lv_color_hex(0xA387FF) : off, 0);
-          lv_obj_set_style_bg_color(id(vol_bar_3), v > 28 ? lv_color_hex(0x9D7FFF) : off, 0);
-          lv_obj_set_style_bg_color(id(vol_bar_4), v > 42 ? lv_color_hex(0x9170FF) : off, 0);
-          lv_obj_set_style_bg_color(id(vol_bar_5), v > 57 ? lv_color_hex(0x8661FF) : off, 0);
-          lv_obj_set_style_bg_color(id(vol_bar_6), v > 71 ? lv_color_hex(0x7E57FF) : off, 0);
-          lv_obj_set_style_bg_color(id(vol_bar_7), v > 85 ? lv_color_hex(0x764CFF) : off, 0);
+          lv_arc_set_value(id(arc_music_volume), v);
+          char volume_text[8];
+          snprintf(volume_text, sizeof(volume_text), "%d%%", v);
+          lv_label_set_text(id(lbl_music_volume), volume_text);
           ESP_LOGD("music", "volume=%d", v);
 
   - id: refresh_music_progress
@@ -271,7 +440,9 @@ script:
             id(music_progress) = (int)((float) pos / (float) dur * 100.0f + 0.5f);
             if (id(music_progress) > 100) id(music_progress) = 100;
           }
-          lv_arc_set_value(id(arc_music_progress), id(music_progress));
+          lv_slider_set_value(id(music_track_slider), id(music_progress), LV_ANIM_OFF);
+          if (dur > 0) lv_obj_clear_flag(id(music_track_slider), LV_OBJ_FLAG_HIDDEN);
+          else lv_obj_add_flag(id(music_track_slider), LV_OBJ_FLAG_HIDDEN);
           ESP_LOGD("music", "progress=%d", id(music_progress));
 
 lvgl:
@@ -286,6 +457,10 @@ lvgl:
             int screen_width = lv_obj_get_width(lv_scr_act());
             lv_obj_set_style_text_font(id(lbl_music_title),
               screen_width >= 400 ? id(font_music_title) : id(font_l), 0);
+        - homeassistant.action:
+            action: homeassistant.update_entity
+            data:
+              entity_id: ${music_player_entity}
         - script.execute: refresh_music_volume
       widgets:
         - obj:
@@ -303,25 +478,25 @@ lvgl:
             scrollbar_mode: "OFF"
             widgets:
               - arc:
-                  id: arc_music_progress
+                  id: arc_music_volume
                   align: CENTER
                   width: 95%
                   height: 95%
-                  rotation: 270
+                  rotation: 135
                   start_angle: 0
-                  end_angle: 360
+                  end_angle: 270
                   min_value: 0
                   max_value: 100
-                  value: 0
-                  arc_color: col_music_ring_track
-                  arc_width: 5
+                  value: 36
+                  arc_color: 0x252A2D
+                  arc_width: 8
                   arc_opa: COVER
                   arc_rounded: true
                   adjustable: false
                   clickable: false
                   indicator:
-                    arc_color: col_music_ring_progress
-                    arc_width: 5
+                    arc_color: 0x62D6B5
+                    arc_width: 8
                     arc_opa: COVER
                     arc_rounded: true
                   knob:
@@ -330,32 +505,13 @@ lvgl:
                     width: 0
                     height: 0
 
-              - obj:
-                  align: CENTER
-                  x: 0
-                  y: 0
-                  width: 40%
-                  height: 40%
-                  radius: 20%
-                  bg_opa: TRANSP
-                  border_width: 0
-                  clip_corner: true
-                  clickable: false
-                  scrollbar_mode: "OFF"
-                  widgets:
-                    - label:
-                        id: lbl_music_cover
-                        align: CENTER
-                        text: ${icon_music}
-                        text_font: font_mdi_icons
-                        text_color: col_music_play_btn
               - label:
                   id: lbl_music_title
                   align: CENTER
                   x: 0
-                  y: 26%
+                  y: -7%
                   width: 83%
-                  text: "Ready to Play"
+                  text: ""
                   text_font: font_music_title
                   text_color: 0xFFFFFF
                   text_align: CENTER
@@ -364,53 +520,66 @@ lvgl:
                         lv_obj_set_style_anim_time(id(lbl_music_title), 15000, 0);
                         lv_label_set_long_mode(id(lbl_music_title), LV_LABEL_LONG_SCROLL);
                         lv_label_set_recolor(id(lbl_music_title), true);
+
               - label:
-                  text_font: montserrat_48
-                  text: ${icon_volume}
-                  align: CENTER
-                  x: -25%
-                  y: 17%
-                  text_color: 0xFFFFFF
-
-              - obj: {id: vol_bar_1, align: CENTER, x: -8.3%, y: 17%, width: 2.5%, height: 5%, radius: 50%, bg_color: 0xA98FFF, bg_opa: COVER, border_width: 0, clickable: false}
-              - obj: {id: vol_bar_2, align: CENTER, x: -4.2%, y: 17%, width: 2.5%, height: 5%, radius: 50%, bg_color: 0xA387FF, bg_opa: COVER, border_width: 0, clickable: false}
-              - obj: {id: vol_bar_3, align: CENTER, x: 0, y: 17%, width: 2.5%, height: 5%, radius: 50%, bg_color: 0x000000, bg_opa: COVER, border_width: 0, clickable: false}
-              - obj: {id: vol_bar_4, align: CENTER, x: 4.2%, y: 17%, width: 2.5%, height: 5%, radius: 50%, bg_color: 0x000000, bg_opa: COVER, border_width: 0, clickable: false}
-              - obj: {id: vol_bar_5, align: CENTER, x: 8.3%, y: 17%, width: 2.5%, height: 5%, radius: 50%, bg_color: 0x000000, bg_opa: COVER, border_width: 0, clickable: false}
-              - obj: {id: vol_bar_6, align: CENTER, x: 12.5%, y: 17%, width: 2.5%, height: 5%, radius: 50%, bg_color: 0x000000, bg_opa: COVER, border_width: 0, clickable: false}
-              - obj: {id: vol_bar_7, align: CENTER, x: 16.7%, y: 17%, width: 2.5%, height: 5%, radius: 50%, bg_color: 0x000000, bg_opa: COVER, border_width: 0, clickable: false}
-
-              - button:
-                  align: CENTER
-                  x: -15%
-                  y: 38%
-                  width: 11%
-                  height: 10%
-                  bg_color: col_music_dark
-                  bg_opa: TRANSP
-                  shadow_opa: TRANSP
-                  border_width: 0
-                  scrollbar_mode: "OFF"
-                  id: prev_btn
-                  on_press:
-                    - script.execute: play_prev
-                  on_boot:
-                    - lambda: |-
-                        lv_group_remove_obj(id(prev_btn));
-                  widgets:
-                    - label:
-                        text_font: montserrat_48
-                        text: ${icon_backward}
-                        text_color: 0xFFFFFF
-                        align: CENTER
-
-              - button:
+                  id: lbl_music_artist
                   align: CENTER
                   x: 0
-                  y: 38%
+                  y: 7%
+                  width: 76%
+                  text: ""
+                  text_font: font_s
+                  text_color: 0xA8B5B1
+                  text_align: CENTER
+                  hidden: true
+
+              - label:
+                  id: lbl_music_volume
+                  align: CENTER
+                  x: 5%
+                  y: -31%
+                  text: "36%"
+                  text_font: font_l
+                  text_color: 0xFFFFFF
+                  text_align: CENTER
+              - label:
+                  text_font: font_mdi_icons
+                  text: ${icon_volume}
+                  align: CENTER
+                  x: -13%
+                  y: -31%
+                  text_color: 0x62D6B5
+
+              - slider:
+                  id: music_track_slider
+                  align: CENTER
+                  x: 0
+                  y: 22%
+                  width: 64%
+                  height: 4%
+                  min_value: 0
+                  max_value: 100
+                  value: 0
+                  hidden: true
+                  on_release:
+                    - homeassistant.action:
+                        action: media_player.media_seek
+                        data:
+                          entity_id: ${music_player_entity}
+                        data_template:
+                          seek_position: !lambda |-
+                            char position[16];
+                            snprintf(position, sizeof(position), "%.1f",
+                              id(local_duration_ms) * lv_slider_get_value(id(music_track_slider)) / 100000.0f);
+                            return std::string(position);
+
+              - button:
                   id: play_btn
-                  width: 13%
-                  height: 12%
+                  align: CENTER
+                  x: 0
+                  y: 40%
+                  width: 16%
+                  height: 14%
                   radius: 5%
                   bg_color: col_music_play_btn
                   bg_opa: COVER
@@ -430,29 +599,100 @@ lvgl:
                         text_color: 0xFFFFFF
                         align: CENTER
 
-              - button:
-                  id: next_btn
+              - obj:
+                  id: music_source_overlay
                   align: CENTER
-                  x: 15%
-                  y: 38%
-                  width: 11%
-                  height: 10%
-                  bg_color: col_music_dark
-                  bg_opa: TRANSP
-                  shadow_opa: TRANSP
+                  width: 100%
+                  height: 100%
+                  radius: 50%
+                  clip_corner: true
+                  bg_color: 0x080B0A
+                  bg_opa: 90%
                   border_width: 0
+                  hidden: true
+                  clickable: false
                   scrollbar_mode: "OFF"
-                  on_press:
-                    - script.execute: play_next
-                  on_boot:
-                    - lambda: |-
-                        lv_group_remove_obj(next_btn);
                   widgets:
                     - label:
-                        text_font: montserrat_48
-                        text: ${icon_forward}
-                        text_color: 0xFFFFFF
                         align: CENTER
+                        y: -40%
+                        text: "SELECT INPUT"
+                        text_font: font_l
+                        text_color: 0x8BE0A1
+
+                    - obj:
+                        id: row_music_source_previous
+                        align: CENTER
+                        y: -22%
+                        width: 82%
+                        height: 15%
+                        radius: 8%
+                        bg_color: 0x111915
+                        border_width: 1
+                        border_color: 0x263B2D
+                        scrollbar_mode: "OFF"
+                        widgets:
+                          - label:
+                              id: lbl_music_source_previous
+                              align: CENTER
+                              width: 90%
+                              text: ""
+                              text_font: font_s
+                              text_color: 0x89938C
+                              text_align: CENTER
+                              long_mode: DOT
+
+                    - obj:
+                        id: row_music_source_selected
+                        align: CENTER
+                        y: 0
+                        width: 90%
+                        height: 21%
+                        radius: 8%
+                        bg_color: 0x1B3324
+                        border_width: 2
+                        border_color: 0x8BE0A1
+                        scrollbar_mode: "OFF"
+                        widgets:
+                          - label:
+                              id: lbl_music_source_selected
+                              align: CENTER
+                              width: 90%
+                              text: ""
+                              text_font: font_l
+                              text_color: 0xF4F7F4
+                              text_align: CENTER
+                              long_mode: DOT
+
+                    - obj:
+                        id: row_music_source_next
+                        align: CENTER
+                        y: 22%
+                        width: 82%
+                        height: 15%
+                        radius: 8%
+                        bg_color: 0x111915
+                        border_width: 1
+                        border_color: 0x263B2D
+                        scrollbar_mode: "OFF"
+                        widgets:
+                          - label:
+                              id: lbl_music_source_next
+                              align: CENTER
+                              width: 90%
+                              text: ""
+                              text_font: font_s
+                              text_color: 0x89938C
+                              text_align: CENTER
+                              long_mode: DOT
+
+                    - label:
+                        id: lbl_music_source_counter
+                        align: CENTER
+                        y: 40%
+                        text: "0 / 0"
+                        text_font: font_s
+                        text_color: 0x89938C
 
 interval:
   - interval: 200ms
@@ -487,7 +727,8 @@ interval:
           int dur = id(local_duration_ms);
           if (dur <= 0) {
             id(music_progress) = 0;
-            lv_arc_set_value(id(arc_music_progress), 0);
+            lv_slider_set_value(id(music_track_slider), 0, LV_ANIM_OFF);
+            lv_obj_add_flag(id(music_track_slider), LV_OBJ_FLAG_HIDDEN);
             id(local_progress_sync_ms) = now_ms;
             return;
           }
@@ -507,4 +748,7 @@ interval:
           float progress = (float)id(local_progress_ms) / dur * 100.0f;
           if (progress > 100) progress = 100;
           id(music_progress) = (int)(progress + 0.5f);
-          lv_arc_set_value(id(arc_music_progress), id(music_progress));
+          if (!lv_obj_has_state(id(music_track_slider), LV_STATE_PRESSED)) {
+            lv_slider_set_value(id(music_track_slider), id(music_progress), LV_ANIM_OFF);
+          }
+          lv_obj_clear_flag(id(music_track_slider), LV_OBJ_FLAG_HIDDEN);

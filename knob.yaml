@@ -47,7 +47,6 @@ logger:
 debug:
   update_interval: 30s
 
-# Enable Home Assistant API
 api:
   encryption:
     key: !secret api_encryption_key
@@ -126,7 +125,6 @@ lvgl:
     then:
       - script.execute: wake_clock
 
-# Home assistant entities
 time:
   - platform: homeassistant
     id: ha_time
@@ -138,6 +136,7 @@ time:
       then:
         - script.execute: update_date
 
+# Home assistant entities
 sensor:
   - platform: template
     name: "Timer Remaining"

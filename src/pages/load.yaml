@@ -140,14 +140,33 @@ script:
           then:
             - globals.set: {id: button_debounce, value: 'true'}
             - lambda: |-
-                if (id(in_menu)) {
+                if (id(in_menu) || id(in_notification)) {
                   id(close_menu).execute();
                   return;
                 }
                 id(open_menu).execute();
             - delay: 250ms
             - globals.set: {id: button_debounce, value: 'false'}
-
+  
+  - id: long_press
+    then:
+      - if:
+          condition:
+            lambda: 'return !id(button_debounce);'
+          then:
+            - globals.set: {id: button_debounce, value: 'true'}
+            - lambda: |-
+                if (id(in_menu) || id(in_notification)) {
+                  id(close_menu).execute();
+                  return;
+                }
+                if (id(active_page).current_option().str() == "Music") {
+                  id(open_music_source_selector).execute();
+                  return;
+                }
+            - delay: 250ms
+            - globals.set: {id: button_debounce, value: 'false'}
+  
   - id: single_click
     then:
       - if:
@@ -173,7 +192,9 @@ script:
             lambda: 'return id(active_page).current_option().str() == "Music" && !id(in_menu) && !id(in_notification) && !id(button_debounce);'
           then:
             - globals.set: {id: button_debounce, value: 'true'}
-            - script.execute: play_toggle
+            - lambda: |-
+                if (id(music_source_selecting)) id(confirm_music_source).execute();
+                else id(play_toggle).execute();
       - if:
           condition:
             lambda: 'return id(active_page).current_option().str() == "To-do" && !id(in_menu) && !id(in_notification) && !id(button_debounce);'
@@ -218,6 +239,13 @@ script:
             id(air_temp_down).execute();
           } else if (!id(in_notification) && page == "Weather") {
             id(forecast_scroll_previous).execute();
+          } else if (!id(in_notification) && page == "Music" && id(music_source_selecting)) {
+            int count = id(music_sources).size();
+            if (count > 0) {
+              id(music_source_index) = id(music_source_index) < 0
+                ? count - 1 : (id(music_source_index) + count - 1) % count;
+              id(refresh_music_source_overlay).execute();
+            }
           } else if (!id(in_notification) && page == "Music") {
             id(music_volume_down).execute();
           } else if (!id(in_notification) && page == "To-do") {
@@ -241,6 +269,13 @@ script:
             id(air_temp_up).execute();
           } else if (!id(in_notification) && page == "Weather") {
             id(forecast_scroll_next).execute();
+          } else if (!id(in_notification) && page == "Music" && id(music_source_selecting)) {
+            int count = id(music_sources).size();
+            if (count > 0) {
+              id(music_source_index) = id(music_source_index) < 0
+                ? 0 : (id(music_source_index) + 1) % count;
+              id(refresh_music_source_overlay).execute();
+            }
           } else if (!id(in_notification) && page == "Music") {
             id(music_volume_up).execute();
           } else if (!id(in_notification) && page == "To-do") {
