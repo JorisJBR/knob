@@ -213,7 +213,7 @@ script:
             else lv_obj_add_flag(widget, LV_OBJ_FLAG_HIDDEN);
           }
           if (id(alarm_pin_entry)) lv_obj_add_flag(id(lbl_alarm_state_icon), LV_OBJ_FLAG_HIDDEN);
-          else lv_obj_add_flag(id(lbl_alarm_state_icon), LV_OBJ_FLAG_HIDDEN);
+          else lv_obj_remove_flag(id(lbl_alarm_state_icon), LV_OBJ_FLAG_HIDDEN);
 
   - id: animate_alarm_selection
     parameters:
