@@ -222,7 +222,7 @@ script:
   - id: music_volume_up
     then:
       - lambda: |-
-          int v = id(music_volume) + id(music_volume_step);
+          int v = id(music_volume) + id(music_volume_step) * id(encoder_step_multiplier);
           if (v > 100) v = 100;
           id(music_volume) = v;
           id(music_volume_override_until_ms) = millis() + 1200;
@@ -232,7 +232,7 @@ script:
   - id: music_volume_down
     then:
       - lambda: |-
-          int v = id(music_volume) - id(music_volume_step);
+          int v = id(music_volume) - id(music_volume_step) * id(encoder_step_multiplier);
           if (v < 0) v = 0;
           id(music_volume) = v;
           id(music_volume_override_until_ms) = millis() + 1200;

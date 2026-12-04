@@ -297,20 +297,16 @@ script:
           if (id(timer_running) || id(timer_done))
             return;
 
-          int u = id(timer_unit);
-
-          // Default to minutes
-          if (u < 0 || u > 2) {
-            u = 1;
-            id(timer_unit) = 1;
-          }
+          int u = id(encoder_step_multiplier) == 1 ? 2 : 1;
+          id(timer_unit) = u;
 
           if (u == 0) {
-            id(timer_set_h) = (id(timer_set_h) + 1) % 24;
+            id(timer_set_h) = (id(timer_set_h) + id(encoder_step_multiplier)) % 24;
           } else if (u == 1) {
-            id(timer_set_m) = (id(timer_set_m) + 1) % 60;
+            id(timer_set_m) += id(encoder_step_multiplier);
+            if (id(timer_set_m) > 60) id(timer_set_m) = 60;
           } else {
-            id(timer_set_s) = (id(timer_set_s) + 1) % 60;
+            id(timer_set_s) = (id(timer_set_s) + id(encoder_step_multiplier)) % 60;
           }
 
           int total =
@@ -329,23 +325,18 @@ script:
           if (id(timer_running) || id(timer_done))
             return;
 
-          int u = id(timer_unit);
-
-          // Default to minutes
-          if (u < 0 || u > 2) {
-            u = 1;
-            id(timer_unit) = 1;
-          }
+          int u = id(encoder_step_multiplier) == 1 ? 2 : 1;
+          id(timer_unit) = u;
 
           if (u == 0) {
             id(timer_set_h) =
-              ((id(timer_set_h) - 1) % 24 + 24) % 24;
+              ((id(timer_set_h) - id(encoder_step_multiplier)) % 24 + 24) % 24;
           } else if (u == 1) {
-            id(timer_set_m) =
-              ((id(timer_set_m) - 1) % 60 + 60) % 60;
+            id(timer_set_m) -= id(encoder_step_multiplier);
+            if (id(timer_set_m) < 0) id(timer_set_m) = 0;
           } else {
             id(timer_set_s) =
-              ((id(timer_set_s) - 1) % 60 + 60) % 60;
+              ((id(timer_set_s) - id(encoder_step_multiplier)) % 60 + 60) % 60;
           }
 
           int total =
