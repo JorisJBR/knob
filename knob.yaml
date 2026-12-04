@@ -111,14 +111,10 @@ lvgl:
   on_idle:
     - timeout: 60s
       then:
-        - if:
-            condition:
-              lambda: 'return id(alarm_state) != "triggered";'
-            then:
-              - script.execute: dim_clock
-              - light.turn_on:
-                  id: display_backlight
-                  brightness: 50%
+        - script.execute: dim_clock
+        - light.turn_on:
+            id: display_backlight
+            brightness: 50%
     - timeout: 300s
       then:
         - script.execute: check_sleep_window

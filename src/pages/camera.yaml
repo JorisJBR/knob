@@ -1,8 +1,4 @@
 globals:
-  - id: in_camera
-    type: bool
-    initial_value: 'false'
-
   - id: camera_last_refresh
     type: std::string
     initial_value: '"Loading"'
@@ -51,24 +47,19 @@ image:
 script:
   - id: open_camera
     then:
-      - globals.set: {id: in_camera, value: 'true'}
-      - globals.set: {id: in_menu, value: 'false'}
-      - lambda: 'id(active_page).publish_state("Camera");'
       - lvgl.page.show:
           id: page_camera
           animation: MOVE_LEFT
-      - script.execute: refresh_camera
 
   - id: close_camera
     then:
-      - globals.set: {id: in_camera, value: 'false'}
       - script.execute: open_menu
 
   - id: refresh_camera
     then:
       - if:
           condition:
-            lambda: 'return id(in_camera);'
+            lambda: 'return id(active_page).current_option().str() == "Camera" && !id(in_menu) && !id(in_notification);'
           then:
             - lvgl.label.update:
                 id: lbl_camera_status
@@ -84,8 +75,9 @@ lvgl:
       bg_color: col_bg
       bg_opa: COVER
       scrollbar_mode: "OFF"
-      on_unload:
-        - globals.set: {id: in_camera, value: 'false'}      
+      on_load:
+        - lambda: 'id(active_page).publish_state("Camera");'
+        - script.execute: refresh_camera
       widgets:
         - obj:
             align: CENTER

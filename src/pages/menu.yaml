@@ -61,15 +61,23 @@ script:
           else if (page == "Camera") id(menu_sel) = 6;
           else if (page == "Energy") id(menu_sel) = 7;
           else id(menu_sel) = 8;
-      - globals.set: {id: in_menu, value: 'true'}
-      - script.execute: refresh_menu
       - lvgl.page.show:
           id: page_menu
           animation: MOVE_LEFT
 
   - id: close_menu
     then:
-      - globals.set: {id: in_menu, value: 'false'}
+      - lambda: |-
+          const std::string page = id(active_page).current_option().str();
+          if      (page == "To-do")   id(open_todo).execute();
+          else if (page == "Light")   id(open_light).execute();
+          else if (page == "Climate") id(open_air).execute();
+          else if (page == "Music")   id(open_music).execute();
+          else if (page == "Weather") id(open_forecast).execute();
+          else if (page == "Alarm")   id(open_alarm).execute();
+          else if (page == "Camera")  id(open_camera).execute();
+          else if (page == "Energy")  id(open_energy).execute();
+          else                         id(open_clock).execute();
 
   - id: menu_confirm
     then:
@@ -596,7 +604,10 @@ lvgl:
       bg_opa: COVER
       scrollbar_mode: "OFF"
       on_load:
+        - globals.set: {id: in_menu, value: 'true'}
         - script.execute: refresh_menu
+      on_unload:
+        - globals.set: {id: in_menu, value: 'false'}
       widgets:
         - obj:
             align: CENTER

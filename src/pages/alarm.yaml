@@ -56,9 +56,6 @@ globals:
   - id: alarm_supported_features
     type: int
     initial_value: '0'
-  - id: in_alarm
-    type: bool
-    initial_value: 'false'
   - id: alarm_blink
     type: bool
     initial_value: 'true'
@@ -293,14 +290,6 @@ script:
           id: display_backlight
           brightness: 100%
       - lambda: |-
-          id(in_menu) = false;
-          id(in_clock) = false;
-          id(in_weather) = false;
-          id(in_light) = false;
-          id(in_air) = false;
-          id(in_music) = false;
-          id(in_todo) = false;
-          id(in_alarm) = true;
           id(alarm_pin).clear();
           id(alarm_pin_entry) = false;
           if (id(alarm_state) == "armed_home") id(alarm_selection) = 1;
@@ -313,7 +302,6 @@ script:
               !(id(alarm_supported_features) & id(alarm_selection))) {
             id(alarm_selection) = 0;
           }
-          id(active_page).publish_state("Alarm");
       - lvgl.page.show: page_alarm
       - script.execute: refresh_alarm_state
       - script.execute: refresh_alarm_pin
@@ -321,9 +309,6 @@ script:
 
   - id: close_alarm
     then:
-      - globals.set:
-          id: in_alarm
-          value: 'false'
       - script.execute: open_menu
 
   - id: alarm_triggered
@@ -448,8 +433,8 @@ lvgl:
       bg_color: col_alarm_bg
       bg_opa: COVER
       scrollbar_mode: "OFF"
-      on_unload:
-        - globals.set: {id: in_alarm, value: 'false'}
+      on_load:
+        - lambda: 'id(active_page).publish_state("Alarm");'
       widgets:
         - label:
             align: TOP_MID

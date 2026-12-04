@@ -113,9 +113,6 @@ sensor:
       - script.execute: refresh_music_progress
 
 globals:
-  - id: in_music
-    type: bool
-    initial_value: 'false'
   - id: music_volume
     type: int
     initial_value: '36'
@@ -160,18 +157,12 @@ globals:
 script:
   - id: open_music
     then:
-      - globals.set: {id: in_music, value: 'true'}
-      - globals.set: {id: in_menu, value: 'false'}
-      - script.execute: refresh_music_volume
-      - lambda: 'id(active_page).publish_state("Music");'
       - lvgl.page.show:
           id: page_music
           animation: MOVE_LEFT
 
   - id: close_music
     then:
-      - globals.set: {id: in_music, value: 'false'}
-      - lambda: 'id(active_page).publish_state("Clock");'
       - lvgl.page.show:
           id: page_clock
           animation: MOVE_RIGHT
@@ -290,12 +281,12 @@ lvgl:
       bg_opa: COVER
       scrollbar_mode: "OFF"
       on_load:
+        - lambda: 'id(active_page).publish_state("Music");'
         - lambda: |-
             int screen_width = lv_obj_get_width(lv_scr_act());
             lv_obj_set_style_text_font(id(lbl_music_title),
               screen_width >= 400 ? id(font_music_title) : id(font_l), 0);
-      on_unload:
-        - globals.set: {id: in_music, value: 'false'}
+        - script.execute: refresh_music_volume
       widgets:
         - obj:
             align: TOP_LEFT
@@ -467,7 +458,7 @@ interval:
   - interval: 200ms
     then:
       - lambda: |-
-          if (!id(in_music)) return;
+          if (id(active_page).current_option().str() != "Music" || id(in_menu) || id(in_notification)) return;
           uint32_t now_ms = millis();
           bool server_playing = id(media_player_status).state == "playing" ||
           id(media_player_status).state == "buffering";

@@ -1,7 +1,4 @@
 globals:
-  - id: in_energy
-    type: bool
-    initial_value: 'false'
   - id: energy_price
     type: float
     initial_value: 'NAN'
@@ -20,26 +17,9 @@ font:
 script:
   - id: open_energy
     then:
-      - globals.set: {id: in_energy, value: 'true'}
-      - globals.set: {id: in_menu, value: 'false'}
-      - lambda: 'id(active_page).publish_state("Energy");'
       - lvgl.page.show:
           id: page_energy
           animation: MOVE_LEFT
-      - lambda: |-
-          char value[32];
-          if (isnan(id(energy_price))) {
-            lv_label_set_text(id(lbl_energy_price), "--");
-          } else {
-            snprintf(value, sizeof(value), "%.2f ${energy_currency}", id(energy_price));
-            lv_label_set_text(id(lbl_energy_price), value);
-          }
-          if (isnan(id(energy_usage))) {
-            lv_label_set_text(id(lbl_energy_usage), "--");
-          } else {
-            snprintf(value, sizeof(value), "%.2f ${energy_usage_unit}", id(energy_usage));
-            lv_label_set_text(id(lbl_energy_usage), value);
-          }
 
 sensor:
   - platform: homeassistant
@@ -49,7 +29,7 @@ sensor:
     on_value:
       - lambda: |-
           id(energy_price) = x;
-          if (id(in_energy)) {
+          if (id(active_page).current_option().str() == "Energy" && !id(in_menu) && !id(in_notification)) {
             char value[32];
             snprintf(value, sizeof(value), "%.3f ${energy_currency}", x);
             lv_label_set_text(id(lbl_energy_price), value);
@@ -62,7 +42,7 @@ sensor:
     on_value:
       - lambda: |-
           id(energy_usage) = x;
-          if (id(in_energy)) {
+          if (id(active_page).current_option().str() == "Energy" && !id(in_menu) && !id(in_notification)) {
             char value[32];
             snprintf(value, sizeof(value), "%.2f ${energy_usage_unit}", x);
             lv_label_set_text(id(lbl_energy_usage), value);
@@ -74,8 +54,22 @@ lvgl:
       bg_color: col_bg
       bg_opa: COVER
       scrollbar_mode: "OFF"
-      on_unload:
-        - globals.set: {id: in_energy, value: 'false'}      
+      on_load:
+        - lambda: 'id(active_page).publish_state("Energy");'
+        - lambda: |-
+            char value[32];
+            if (isnan(id(energy_price))) {
+              lv_label_set_text(id(lbl_energy_price), "--");
+            } else {
+              snprintf(value, sizeof(value), "%.2f ${energy_currency}", id(energy_price));
+              lv_label_set_text(id(lbl_energy_price), value);
+            }
+            if (isnan(id(energy_usage))) {
+              lv_label_set_text(id(lbl_energy_usage), "--");
+            } else {
+              snprintf(value, sizeof(value), "%.2f ${energy_usage_unit}", id(energy_usage));
+              lv_label_set_text(id(lbl_energy_usage), value);
+            }
       widgets:
         - label:
             align: TOP_MID

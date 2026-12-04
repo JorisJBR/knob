@@ -43,9 +43,6 @@ font:
     glyphs: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,!?'-_():/"
 
 globals:
-  - id: in_todo
-    type: bool
-    initial_value: 'false'
   - id: todo_selected
     type: int
     initial_value: '0'
@@ -102,11 +99,8 @@ script:
 
   - id: open_todo
     then:
-      - globals.set: {id: in_todo, value: 'true'}
-      - globals.set: {id: in_menu, value: 'false'}
       - globals.set: {id: todo_selected, value: '0'}
       - globals.set: {id: todo_start_at_first_open, value: 'true'}
-      - lambda: 'id(active_page).publish_state("To-do");'
       - lvgl.page.show:
           id: page_todo
           animation: MOVE_LEFT
@@ -380,10 +374,9 @@ lvgl:
       bg_opa: COVER
       scrollbar_mode: "OFF"
       on_load:
+        - lambda: 'id(active_page).publish_state("To-do");'
         - lambda: lv_obj_remove_flag(lv_scr_act(), LV_OBJ_FLAG_SCROLLABLE);
         - script.execute: refresh_todo
-      on_unload:
-        - globals.set: {id: in_todo, value: 'false'}        
       widgets:
         - obj:
             align: CENTER

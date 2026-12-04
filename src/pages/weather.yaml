@@ -34,9 +34,6 @@ font:
     glyphs: "\U000F0026\U000F0590\U000F0591\U000F0592\U000F0593\U000F0594\U000F0595\U000F0596\U000F0597\U000F0598\U000F0599\U000F059D\U000F059E\U000F059F\U000F067E"
     
 globals:
-  - id: in_weather
-    type: bool
-    initial_value: 'false'
   - id: forecast_type
     type: std::string
     initial_value: '"hourly"'
@@ -87,22 +84,9 @@ globals:
 script:
   - id: open_forecast
     then:
-      - globals.set: {id: in_menu, value: 'false'}
-      - globals.set: {id: in_weather, value: 'true'}
-      - lambda: 'id(active_page).publish_state("Weather");'
       - lvgl.page.show:
           id: page_weather
           animation: MOVE_TOP
-      - lvgl.label.update:
-          id: lbl_weather
-          text: "Loading..."
-      - lvgl.label.update:
-          id: lbl_weather_condition
-          text: "Fetching forecast"
-      - lvgl.label.update:
-          id: lbl_weather_icon
-          text: "\U000F0590"
-      - script.execute: get_forecast
 
   - id: switch_forecast
     then:
@@ -485,8 +469,18 @@ lvgl:
       bg_color: col_bg
       bg_opa: COVER
       scrollbar_mode: "OFF"
-      on_unload:
-        - globals.set: {id: in_weather, value: 'false'}      
+      on_load:
+        - lambda: 'id(active_page).publish_state("Weather");'
+        - lvgl.label.update:
+            id: lbl_weather
+            text: "Loading..."
+        - lvgl.label.update:
+            id: lbl_weather_condition
+            text: "Fetching forecast"
+        - lvgl.label.update:
+            id: lbl_weather_icon
+            text: "\U000F0590"
+        - script.execute: get_forecast
       widgets:
         - label:
             id: lbl_forecast_datetime
