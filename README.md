@@ -1,42 +1,33 @@
-# Knob: ESPHome HomeAssistant display
+# Knob: ESPHome Home Assistant Display
 
-This is a project to build a smart home display for ESP32 devices using ESPHome & Home Assistant.
-Currently testing using an Elecrow 2.1 inch 480px circular display featuring rotary dial, press & touchscreen inputs.
+Knob is a Home Assistant display built with ESPHome and LVGL for an Elecrow 2.1-inch, 480 x 480 circular screen. It uses an ESP32-S3 and has a rotary encoder, push button, and touchscreen.
 
-For future versions ideally the hardware layer (page) should be abstracted away to support multiple devices with different sensors, inputs and resolutions.
-Ideally you should be able to select which entities you would like to show from your home assistant or during first time setup, but for now string replacements with entity id's will do.
-I'd like to keep everything in ESPHome LVGL yaml as much as possible, avoiding python or C libraries due to hardware performance.
+## Navigation and Controls
 
+- Double-press the encoder button to open the page menu. Turn the encoder to browse pages and single-press to open the selected page.
+- On pages, the encoder performs the page's main action, such as scrolling a list, changing volume or brightness, or adjusting a setpoint.
+- Single-press actions depend on the page: toggle a light, play or pause music, start or pause the timer, cycle forecast type or climate mode, complete a to-do item, or confirm an alarm action.
+- Long-press on Music opens the source selector. Turn the encoder to choose a source and press to confirm.
+- Touch controls are available for page-specific actions where shown, including Music transport controls and alarm PIN entry.
 
-## Features
-- Manual navigation through pages using double press to open the menu and selecting a page using single press
-- Wake the display on input or motion if supported
-- Automatic dimming and turning off the display after a delay
-- Wake the display from home assistant automation and show a selected page (or custom notification text/image if possible)
+## Pages
 
+- **Clock:** Shows the current time and date. The encoder sets a timer from 0 to 60 minutes; press to start, pause, or resume it. A completed timer flashes until acknowledged.
+- **Light:** Shows the light state and brightness. Turn the encoder to adjust brightness and press to toggle the light.
+- **Climate:** Shows the climate setpoint and mode. Turn the encoder to adjust the target temperature and press to cycle through supported HVAC modes.
+- **Music:** Shows media-player state and track information. Turn the encoder to adjust volume; press to play or pause. Previous/next controls are available on screen.
+- **Weather:** Shows hourly or daily forecasts. Press to switch forecast type and turn the encoder to scroll through forecast entries.
+- **To-do:** Lists items with completion state and due dates. Turn the encoder to select an item and press to mark it complete or reopen it. Overdue reminders are checked periodically and respect the configured sleep window.
+- **Calendar:** Shows events in the next 24 hours from the configured calendars. Turn the encoder to scroll. Each event displays its source calendar and a color from the configured palette.
+- **Alarm:** Turn the encoder to select an available arm/disarm action and press to confirm. PIN entry is shown when the alarm integration requires a code.
+- **Camera:** Displays refreshed camera snapshots.
+- **Energy:** Shows current energy price and power usage, with color-coded indicators.
 
-## Entity pages
-The following entity types should be supported:
-- [x] Lights: A page showing a lamp or light group showing the current state (off/on), brightness (if supported) and color (if supported).
-  - Rotate the dial to change brightness shown as an arc on the display
-  - Single press to turn the lamp on/off shown by a lamp icon
-- [x] Clock: Default page showing the current time and timer state
-  - Single press to start/stop the timer shown on the clock face
-  - Open the Timer menu page to adjust the duration
-  - Play a sound (if supported) and show a flashing icon when the timer ends
-- [x] Weather: Separate menu page showing the hourly/daily forecast
-- [x] Climate: A page showing a climate entity (radiator dial/aiconditioner)
-  - Rotate the dial to change the desired temperature setting shown as an arc on the display
-  - Single press to turn the climate device on/off shown by an icon
-  - Select Fan speed and HVAC mode using the touch screen if supported
-- [x] Music: A page showing a media_player entity's current state (off / media title, track position & album art if available)
-  - Rotate the dial to change the volume shown by an arc on the display
-  - Single press to play/pause
-  - Previous/next song buttons on the touchscreen
-- [x] Camera: A page showing the live view (or snapshot if not supported) of a camera entity
-- [x] Calendar: A page showing the next upcoming event(s) on one or multiple calendar entities
-- [x] Todo: A page showing a todo list entity
-  - Rotate the dial to highlight a todo-item, and mark it as done/not done on single press
-- [x] Alarm: Select Disarmed, Night, or Away with the dial; touch PIN entry appears only when Alarmo requires a disarm code
-- [x] Energy: A page showing the current energy price & usage
+## Notifications and Display
+
+Home Assistant can send text through the **Notification Text** entity; non-empty text opens a full-screen notification. The display dims after inactivity and follows the configured sleep behavior.
+
+## Configuration
+
+Set entity IDs and display options in `knob.yaml`; Wi-Fi and API credentials belong in `secrets.yaml` (see `secrets.example.yaml`). `calendar_entities` is the comma-separated list of calendars to query. `calendar_colors` is a comma-separated list of six-digit hex colors in the same order as `calendar_entities`.
 
