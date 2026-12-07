@@ -219,16 +219,58 @@ script:
     parameters:
       direction: int
     then:
-      - script.execute: refresh_alarm_selection
       - lambda: |-
+          struct AlarmSlideState {
+            lv_obj_t *icon;
+            lv_obj_t *selection;
+            int icon_x;
+            int selection_x;
+            int icon_y;
+            int selection_y;
+            int direction;
+            bool swapped;
+          };
+          static AlarmSlideState state;
+          state.icon = id(lbl_alarm_state_icon);
+          state.selection = id(lbl_alarm_selection);
+          state.icon_x = lv_obj_get_x(state.icon);
+          state.selection_x = lv_obj_get_x(state.selection);
+          const int screen_height = lv_obj_get_height(lv_scr_act());
+          state.icon_y = lv_obj_get_y(state.icon) + lv_obj_get_height(state.icon) / 2 - screen_height / 2;
+          state.selection_y = lv_obj_get_y(state.selection) + lv_obj_get_height(state.selection) / 2 - screen_height / 2;
+          state.direction = direction;
+          state.swapped = false;
           static lv_anim_t animation;
           lv_anim_init(&animation);
-          lv_anim_set_var(&animation, id(lbl_alarm_state_icon));
-          lv_anim_set_values(&animation, 0, direction * 3600);
-          lv_anim_set_time(&animation, 260);
+          lv_anim_set_var(&animation, &state);
+          lv_anim_set_values(&animation, 0, 200);
+          lv_anim_set_time(&animation, 360);
           lv_anim_set_path_cb(&animation, lv_anim_path_ease_in_out);
-          lv_anim_set_exec_cb(&animation, [](void *obj, int32_t angle) {
-            lv_obj_set_style_transform_angle((lv_obj_t *)obj, angle, LV_PART_MAIN);
+          lv_anim_set_exec_cb(&animation, [](void *obj, int32_t progress) {
+            auto *state = static_cast<AlarmSlideState *>(obj);
+            const int screen_width = lv_obj_get_width(lv_scr_act());
+            if (progress < 100) {
+              const int offset = state->direction * screen_width * progress / 100;
+              lv_obj_set_x(state->icon, state->icon_x + offset);
+              lv_obj_set_x(state->selection, state->selection_x + offset);
+              return;
+            }
+            if (!state->swapped) {
+              id(refresh_alarm_selection).execute();
+              lv_obj_align(state->icon, LV_ALIGN_CENTER, 0, state->icon_y);
+              lv_obj_align(state->selection, LV_ALIGN_CENTER, 0, state->selection_y);
+              state->icon_x = lv_obj_get_x(state->icon);
+              state->selection_x = lv_obj_get_x(state->selection);
+              state->swapped = true;
+            }
+            const int offset = -state->direction * screen_width * (200 - progress) / 100;
+            lv_obj_set_x(state->icon, state->icon_x + offset);
+            lv_obj_set_x(state->selection, state->selection_x + offset);
+          });
+          lv_anim_set_ready_cb(&animation, [](lv_anim_t *anim) {
+            auto *state = static_cast<AlarmSlideState *>(anim->var);
+            lv_obj_align(state->icon, LV_ALIGN_CENTER, 0, state->icon_y);
+            lv_obj_align(state->selection, LV_ALIGN_CENTER, 0, state->selection_y);
           });
           lv_anim_start(&animation);
 
@@ -442,25 +484,6 @@ lvgl:
             text: "ALARM"
             text_font: font_l
             text_color: col_alarm_text
-
-        - obj:
-            align: TOP_RIGHT
-            x: -7%
-            y: 3%
-            width: 17%
-            height: 8%
-            radius: 8
-            bg_color: col_alarm_surface
-            border_width: 0
-            clickable: true
-            on_click:
-              - script.execute: close_alarm
-            widgets:
-              - label:
-                  align: CENTER
-                  text: "MENU"
-                  text_font: font_alarm_button
-                  text_color: col_alarm_dim
 
         - label:
             id: lbl_alarm_state_icon
