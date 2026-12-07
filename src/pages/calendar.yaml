@@ -80,6 +80,7 @@ script:
   - id: open_calendar
     then:
       - globals.set: {id: calendar_selected, value: '0'}
+      - lambda: 'id(active_page).publish_state("Calendar");'
       - lvgl.page.show:
           id: page_calendar
           animation: MOVE_LEFT
