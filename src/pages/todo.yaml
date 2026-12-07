@@ -514,11 +514,12 @@ script:
             int label_x = selected ? 70 : 60;
             int label_y = selected ? 8 : 5;
             int label_width = row_width - label_x - 18;
-            int label_height = (int)(row_height * (selected ? 0.64f : 0.60f));
+            int label_height = (int)(row_height * (selected ? 0.48f : 0.60f));
             lv_obj_set_size(labels[slot], label_width, label_height);
             lv_obj_set_pos(labels[slot], label_x, label_y);
             lv_obj_set_size(deadlines[slot], label_width, 24);
-            lv_obj_align_to(deadlines[slot], labels[slot], LV_ALIGN_OUT_BOTTOM_LEFT, 0, -6);
+            lv_obj_align_to(deadlines[slot], labels[slot], LV_ALIGN_OUT_BOTTOM_LEFT,
+              0, selected ? 0 : -6);
             lv_obj_set_style_text_font(deadlines[slot], id(font_todo_deadline), 0);
             lv_obj_set_style_text_color(deadlines[slot], lv_color_hex(0x89938C), 0);
             lv_obj_set_style_text_font(icons[slot], id(font_mdi_icons), 0);
