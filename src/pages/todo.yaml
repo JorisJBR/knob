@@ -219,9 +219,10 @@ script:
                 }
                 id(todo_count) = id(todo_item_ids).size();
                 auto now = id(ha_time).now();
-                bool in_sleep_window = false;
                 auto sleep_start = id(sleep_start_time).current_option().str();
                 auto sleep_end = id(sleep_end_time).current_option().str();
+                bool in_sleep_window = sleep_start != "None" && sleep_end != "None"
+                  && !now.is_valid();
                 if (sleep_start != "None" && sleep_end != "None" && now.is_valid()) {
                   int start_hour = atoi(sleep_start.substr(0, 2).c_str());
                   int end_hour = atoi(sleep_end.substr(0, 2).c_str());
@@ -302,7 +303,8 @@ script:
                 }
                 if (id(todo_reminder_check_pending) && id(todo_has_overdue)
                   && id(active_page).current_option().str() != "To-do"
-                  && !in_sleep_window) {
+                  && !in_sleep_window && id(screen_awake)
+                  && (isnan(id(home_occupancy).state) || id(home_occupancy).state > 0)) {
                   for (int index = 0; index < id(todo_count); index++) {
                     if (id(todo_item_overdue)[index]) {
                       id(todo_selected) = index;

@@ -66,7 +66,22 @@ text_sensor:
     entity_id: ${alarm_entity}
     on_value:
       - then:
-          - lambda: 'id(alarm_state) = x;'
+          - lambda: |-
+              if (x != "unknown" && x != "unavailable" && !x.empty()) {
+                id(alarm_state) = x;
+              }
+          - if:
+              condition:
+                lambda: 'return x != "unknown" && x != "unavailable" && !x.empty();'
+              then:
+                - script.execute: check_sleep
+                - script.wait: check_sleep
+                - if:
+                    condition:
+                      lambda: 'return id(screen_awake) && !id(sleep_active);'
+                    then:
+                      - lvgl.resume:
+                      - script.execute: open_alarm
           - script.execute: refresh_alarm_state
           - if:
               condition:

@@ -119,6 +119,18 @@ text_sensor:
           if (id(media_player_title).state.empty() || id(media_player_title).state == "unknown") {
             lv_label_set_text(id(lbl_music_title), x == "unknown" ? "" : x.c_str());
           }
+      - if:
+          condition:
+            lambda: 'return !x.empty() && x != "unknown" && x != "unavailable";'
+          then:
+            - script.execute: check_sleep
+            - script.wait: check_sleep
+            - if:
+                condition:
+                  lambda: 'return id(screen_awake) && !id(sleep_active);'
+                then:
+                  - lvgl.resume:
+                  - script.execute: open_music
       - script.execute: refresh_music_source_overlay
 
   - platform: homeassistant
@@ -154,9 +166,20 @@ sensor:
     attribute: volume_level
     internal: true
     on_value:
+      - if:
+          condition:
+            lambda: 'return !isnan(x);'
+          then:
+            - script.execute: check_sleep
+            - script.wait: check_sleep
+            - if:
+                condition:
+                  lambda: 'return id(screen_awake) && !id(sleep_active);'
+                then:
+                  - lvgl.resume:
+                  - script.execute: open_music
       - lambda: |-
-          if (x != x) return;
-          if ((int32_t)(id(music_volume_override_until_ms) - millis()) > 0) return;
+          if (isnan(x) || (int32_t)(id(music_volume_override_until_ms) - millis()) > 0) return;
           int v = (int)(x * 100.0f + 0.5f);
           if (v < 0) v = 0;
           if (v > 100) v = 100;

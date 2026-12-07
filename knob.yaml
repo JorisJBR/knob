@@ -18,21 +18,21 @@ packages:
 substitutions:
   timezone: Europe/Amsterdam
   home_zone: zone.home
-  weather_entity: weather.forecast_thuis
-  climate_entity: climate.airco_beneden
-  music_player_entity: media_player.woonkamer
-  light_entity: light.spots_woonkamer
+  weather_entity: weather.entity
+  climate_entity: climate.entity
+  music_player_entity: media_player.entity
+  light_entity: light.entity
   todo_entity: todo.to_do
-  alarm_entity: alarm_control_panel.alarmo
-  camera_entity: camera.deurbel_vloeiend
+  alarm_entity: alarm_control_panel.entity
+  camera_entity: camera.entity
   camera_auth_header: !secret camera_auth
   camera_snapshot_url: http://homeassistant.local:8123/api/camera_proxy/${camera_entity}
-  energy_price_entity: sensor.zonneplan_herveld_current_electricity_tariff
-  energy_usage_entity: sensor.energy_grid_electricity_meter_energieverbruik_electricity_meter_energieproductie_net_power
+  energy_price_entity: sensor.entity
+  energy_usage_entity: sensor.entity
   energy_currency: "€"
   energy_usage_unit: "w"
-  calendar_entities: calendar.gezin,calendar.dar_afvalkalender,calendar.formula_1,calendar.parcel,calendar.feestdagen_in_nederland
-  calendar_colors: "#0000FF,#00FF00,#FF0000,#FFFF00,#FF00FF"
+  calendar_entities: calendar.entity1,calendar.entity2,calendar.entity3
+  calendar_colors: "#0000FF,#00FF00,#FF0000"
 # Hardware specific?
 esphome:
   name: knob
@@ -109,17 +109,26 @@ lvgl:
   default_font: font_l
   on_focus:
     then:
+      - globals.set: {id: screen_awake, value: 'true'}
       - lvgl.resume:
   on_idle:
     - timeout: 60s
       then:
+        - globals.set: {id: screen_awake, value: 'false'}
         - script.execute: dim_clock
         - light.turn_on:
             id: display_backlight
             brightness: 50%
     - timeout: 300s
       then:
-        - script.execute: check_sleep_window
+        - script.execute: check_sleep
+        - script.wait: check_sleep
+        - if:
+            condition:
+              lambda: 'return id(sleep_active);'
+            then:
+              - globals.set: {id: screen_awake, value: 'false'}
+              - light.turn_off: display_backlight
 
   on_pause:
     then:
@@ -253,27 +262,3 @@ select:
       - "21:00"
       - "22:00"
       - "23:00"
-
-script:
-  - id: check_sleep_window
-    then:
-      - lambda: |-
-          bool nobody_home = !isnan(id(home_occupancy).state)
-            && id(home_occupancy).state <= 0;
-          auto start = id(sleep_start_time).current_option().str();
-          auto end = id(sleep_end_time).current_option().str();
-          auto now = id(ha_time).now();
-          bool in_sleep_window = false;
-          if (start != "None" && end != "None" && now.is_valid()) {
-            int start_hour = atoi(start.substr(0, 2).c_str());
-            int end_hour = atoi(end.substr(0, 2).c_str());
-            int current_hour = now.hour;
-            in_sleep_window = start_hour < end_hour
-              ? current_hour >= start_hour && current_hour < end_hour
-              : start_hour > end_hour
-                ? current_hour >= start_hour || current_hour < end_hour
-                : false;
-          }
-          if (nobody_home || in_sleep_window) {
-            id(display_backlight).turn_off().perform();
-          }

@@ -41,6 +41,12 @@ globals:
   - id: encoder_step_multiplier
     type: int
     initial_value: '1'
+  - id: screen_awake
+    type: bool
+    initial_value: 'true'
+  - id: sleep_active
+    type: bool
+    initial_value: 'false'
 
 interval:
   - interval: 400ms
@@ -110,6 +116,7 @@ script:
             id(check_boot_status).execute();
             id(prefetch_todo_items).execute();
             id(prefetch_calendar_events).execute();
+            id(check_weather_reminder).execute();
             id(refresh_light_state).execute();
           }
 
@@ -286,6 +293,31 @@ script:
           } else if (!id(in_notification) && page == "Calendar") {
             id(select_calendar_next).execute();
           }
+
+  - id: check_sleep
+    then:
+      - lambda: |-
+          bool nobody_home = !isnan(id(home_occupancy).state)
+            && id(home_occupancy).state <= 0;
+          auto start = id(sleep_start_time).current_option().str();
+          auto end = id(sleep_end_time).current_option().str();
+          auto now = id(ha_time).now();
+          bool in_sleep_window = false;
+          if (start != "None" && end != "None") {
+            if (!now.is_valid()) {
+              in_sleep_window = true;
+            } else {
+              int start_hour = atoi(start.substr(0, 2).c_str());
+              int end_hour = atoi(end.substr(0, 2).c_str());
+              in_sleep_window = start_hour < end_hour
+                ? now.hour >= start_hour && now.hour < end_hour
+                : start_hour > end_hour
+                  ? now.hour >= start_hour || now.hour < end_hour
+                  : false;
+            }
+          }
+          id(sleep_active) = nobody_home || in_sleep_window;
+
 
 lvgl:
   top_layer:

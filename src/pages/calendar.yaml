@@ -82,8 +82,98 @@ globals:
     type: std::vector<std::string>
     restore_value: false
     initial_value: 'std::vector<std::string>()'
+  - id: calendar_reminded_event_keys
+    type: std::vector<std::string>
+    restore_value: false
+    initial_value: 'std::vector<std::string>()'
+  - id: calendar_should_open
+    type: bool
+    initial_value: 'false'
+
+interval:
+  - interval: 1min
+    then:
+      - if:
+          condition:
+            lambda: 'return id(ha_connected);'
+          then:
+            - script.execute: check_calendar_reminders
+  - interval: 30min
+    then:
+      - if:
+          condition:
+            lambda: 'return id(ha_connected) && !id(calendar_fetching);'
+          then:
+            - script.execute: fetch_calendar_events
 
 script:
+  - id: check_calendar_reminders
+    then:
+      - script.execute: check_sleep
+      - script.wait: check_sleep
+      - lambda: |-
+          auto now = id(ha_time).now();
+          if (!now.is_valid()) return;
+          for (size_t index = 0; index < id(calendar_event_starts).size(); index++) {
+            const std::string &start = id(calendar_event_starts)[index];
+            if (start.size() < 19 || start[10] != 'T') continue;
+            std::string normalized = start.substr(0, 10) + " " + start.substr(11, 8);
+            esphome::ESPTime event_time{};
+            if (!esphome::ESPTime::strptime(normalized, event_time)) continue;
+            size_t zone_index = 19;
+            while (zone_index < start.size() && start[zone_index] != 'Z'
+                && start[zone_index] != 'z' && start[zone_index] != '+'
+                && start[zone_index] != '-') {
+              zone_index++;
+            }
+            if (zone_index < start.size()
+                && (start[zone_index] == 'Z' || start[zone_index] == 'z')) {
+              event_time.recalc_timestamp_utc(false);
+            } else if (start.size() >= zone_index + 6
+                && (start[zone_index] == '+' || start[zone_index] == '-')
+                && start[zone_index + 3] == ':') {
+              event_time.recalc_timestamp_utc(false);
+              int offset_hours = (start[zone_index + 1] - '0') * 10
+                + start[zone_index + 2] - '0';
+              int offset_minutes = (start[zone_index + 4] - '0') * 10
+                + start[zone_index + 5] - '0';
+              int offset_sign = start[zone_index] == '+' ? 1 : -1;
+              event_time.timestamp -= offset_sign
+                * (offset_hours * 3600 + offset_minutes * 60);
+            } else {
+              event_time.recalc_timestamp_local();
+            }
+            const int64_t seconds_until_start = event_time.timestamp - now.timestamp;
+            if (seconds_until_start > 0 || seconds_until_start < -60) continue;
+            std::string key = id(calendar_event_sources)[index] + start
+              + id(calendar_events)[index];
+            bool already_reminded = false;
+            for (const std::string &reminded_key : id(calendar_reminded_event_keys)) {
+              if (reminded_key == key) {
+                already_reminded = true;
+                break;
+              }
+            }
+            if (already_reminded) continue;
+            id(calendar_reminded_event_keys).push_back(key);
+            if (id(calendar_reminded_event_keys).size() > 24) {
+              id(calendar_reminded_event_keys).erase(id(calendar_reminded_event_keys).begin());
+            }
+            id(calendar_should_open) = true;
+            break;
+          }
+      - if:
+          condition:
+            lambda: 'return id(calendar_should_open);'
+          then:
+            - if:
+                condition:
+                  lambda: 'return id(screen_awake) && !id(sleep_active);'
+                then:
+                  - lvgl.resume:
+                  - script.execute: open_calendar
+            - globals.set: {id: calendar_should_open, value: 'false'}
+
   - id: prefetch_calendar_events
     mode: restart
     then:

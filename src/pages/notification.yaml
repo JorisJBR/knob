@@ -17,12 +17,11 @@ text:
             condition: 
                 lambda: 'return x != "";'
             then:
-                - lvgl.label.update:
-                    id: notification_label
-                    text: !lambda 'return x;'
-                # Optional: Jump straight to the notification page when updated
-                - lvgl.page.show: page_notification
-                - lvgl.resume:
+            - lvgl.label.update:
+                id: notification_label
+                text: !lambda 'return x;'
+            - lvgl.page.show: page_notification
+            - lvgl.resume:
 
 lvgl:
   pages:
