@@ -41,9 +41,6 @@ globals:
   - id: encoder_step_multiplier
     type: int
     initial_value: '1'
-  - id: screen_awake
-    type: bool
-    initial_value: 'true'
   - id: sleep_active
     type: bool
     initial_value: 'false'

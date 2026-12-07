@@ -109,12 +109,10 @@ lvgl:
   default_font: font_l
   on_focus:
     then:
-      - globals.set: {id: screen_awake, value: 'true'}
       - lvgl.resume:
   on_idle:
     - timeout: 60s
       then:
-        - globals.set: {id: screen_awake, value: 'false'}
         - script.execute: dim_clock
         - light.turn_on:
             id: display_backlight
@@ -127,7 +125,6 @@ lvgl:
             condition:
               lambda: 'return id(sleep_active);'
             then:
-              - globals.set: {id: screen_awake, value: 'false'}
               - light.turn_off: display_backlight
 
   on_pause:

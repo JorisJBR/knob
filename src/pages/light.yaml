@@ -59,7 +59,7 @@ text_sensor:
             - script.wait: check_sleep
             - if:
                 condition:
-                  lambda: 'return id(screen_awake) && !id(sleep_active);'
+                  lambda: 'return !id(sleep_active);'
                 then:
                   - lvgl.resume:
                   - script.execute: open_light

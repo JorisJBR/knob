@@ -91,13 +91,6 @@ globals:
     initial_value: 'false'
 
 interval:
-  - interval: 1min
-    then:
-      - if:
-          condition:
-            lambda: 'return id(ha_connected);'
-          then:
-            - script.execute: check_calendar_reminders
   - interval: 30min
     then:
       - if:
@@ -105,6 +98,7 @@ interval:
             lambda: 'return id(ha_connected) && !id(calendar_fetching);'
           then:
             - script.execute: fetch_calendar_events
+            - script.execute: check_calendar_reminders
 
 script:
   - id: check_calendar_reminders
@@ -168,7 +162,7 @@ script:
           then:
             - if:
                 condition:
-                  lambda: 'return id(screen_awake) && !id(sleep_active);'
+                  lambda: 'return !id(sleep_active);'
                 then:
                   - lvgl.resume:
                   - script.execute: open_calendar

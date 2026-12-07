@@ -303,7 +303,7 @@ script:
                 }
                 if (id(todo_reminder_check_pending) && id(todo_has_overdue)
                   && id(active_page).current_option().str() != "To-do"
-                  && !in_sleep_window && id(screen_awake)
+                  && !in_sleep_window
                   && (isnan(id(home_occupancy).state) || id(home_occupancy).state > 0)) {
                   for (int index = 0; index < id(todo_count); index++) {
                     if (id(todo_item_overdue)[index]) {

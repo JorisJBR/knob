@@ -109,7 +109,6 @@ script:
 
   - id: wake_clock
     then:
-      - globals.set: {id: screen_awake, value: 'true'}
       - lambda: 'lv_obj_remove_flag(id(arc_seconds), LV_OBJ_FLAG_HIDDEN);'
       - lambda: 'lv_obj_remove_flag(id(lbl_clock_date), LV_OBJ_FLAG_HIDDEN);'
       - script.execute: update_clock
