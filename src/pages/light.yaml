@@ -51,7 +51,18 @@ text_sensor:
       - lambda: |-
           if (x == "on") id(light_on) = true;
           else if (x == "off") id(light_on) = false;
-          else return;
+      - if:
+          condition:
+            lambda: 'return x == "on" || x == "off";'
+          then:
+            - script.execute: check_sleep
+            - script.wait: check_sleep
+            - if:
+                condition:
+                  lambda: 'return !id(sleep_active);'
+                then:
+                  - lvgl.resume:
+                  - script.execute: open_light
       - script.execute: refresh_light_arc
       - if:
           condition:

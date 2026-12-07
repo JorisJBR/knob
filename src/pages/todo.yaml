@@ -167,6 +167,8 @@ script:
             entity_id: ${todo_entity}
           capture_response: true
           on_success:
+            - script.execute: check_sleep
+            - script.wait: check_sleep
             - lambda: |-
                 std::string selected_id;
                 if (!id(todo_start_at_first_open) && id(todo_selected) >= 0
@@ -219,18 +221,6 @@ script:
                 }
                 id(todo_count) = id(todo_item_ids).size();
                 auto now = id(ha_time).now();
-                bool in_sleep_window = false;
-                auto sleep_start = id(sleep_start_time).current_option().str();
-                auto sleep_end = id(sleep_end_time).current_option().str();
-                if (sleep_start != "None" && sleep_end != "None" && now.is_valid()) {
-                  int start_hour = atoi(sleep_start.substr(0, 2).c_str());
-                  int end_hour = atoi(sleep_end.substr(0, 2).c_str());
-                  in_sleep_window = start_hour < end_hour
-                    ? now.hour >= start_hour && now.hour < end_hour
-                    : start_hour > end_hour
-                      ? now.hour >= start_hour || now.hour < end_hour
-                      : false;
-                }
                 id(todo_has_overdue) = false;
                 for (int index = 0; index < id(todo_count); index++) {
                   bool overdue = false;
@@ -302,7 +292,7 @@ script:
                 }
                 if (id(todo_reminder_check_pending) && id(todo_has_overdue)
                   && id(active_page).current_option().str() != "To-do"
-                  && !in_sleep_window) {
+                  && !id(sleep_active)) {
                   for (int index = 0; index < id(todo_count); index++) {
                     if (id(todo_item_overdue)[index]) {
                       id(todo_selected) = index;

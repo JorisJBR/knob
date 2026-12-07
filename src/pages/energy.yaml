@@ -72,7 +72,19 @@ sensor:
     internal: true
     on_value:
       - lambda: |-
-          id(energy_price) = x;
+          if (!isnan(x)) id(energy_price) = x;
+      - if:
+          condition:
+            lambda: 'return !isnan(x) && x > 0.50f;'
+          then:
+            - script.execute: check_sleep
+            - script.wait: check_sleep
+            - if:
+                condition:
+                  lambda: 'return !id(sleep_active);'
+                then:
+                  - lvgl.resume:
+                  - script.execute: open_energy
       - script.execute: refresh_energy_display
 
   - platform: homeassistant
@@ -81,7 +93,19 @@ sensor:
     internal: true
     on_value:
       - lambda: |-
-          id(energy_usage) = x;
+          if (!isnan(x)) id(energy_usage) = x;
+      - if:
+          condition:
+            lambda: 'return !isnan(x) && x > 5000.0f;'
+          then:
+            - script.execute: check_sleep
+            - script.wait: check_sleep
+            - if:
+                condition:
+                  lambda: 'return !id(sleep_active);'
+                then:
+                  - lvgl.resume:
+                  - script.execute: open_energy
       - script.execute: refresh_energy_display
 
 lvgl:

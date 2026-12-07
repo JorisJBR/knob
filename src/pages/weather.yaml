@@ -44,6 +44,12 @@ globals:
   - id: next_hour_condition
     type: std::string
     initial_value: '"Loading forecast"'
+  - id: weather_precipitation_expected
+    type: bool
+    initial_value: 'false'
+  - id: weather_should_open
+    type: bool
+    initial_value: 'false'
 
   - id: next_hour_datetime
     type: std::string
@@ -82,6 +88,43 @@ globals:
     initial_value: 'NAN'
 
 script:
+  - id: check_weather_reminder
+    then:
+      - script.execute: check_sleep
+      - script.wait: check_sleep
+      - homeassistant.action:
+          action: weather.get_forecasts
+          data:
+            entity_id: ${weather_entity}
+            type: hourly
+          capture_response: true
+          on_success:
+            - lambda: |-
+                JsonArrayConst forecast = response["response"]["${weather_entity}"]["forecast"];
+                if (forecast.isNull() || forecast.size() == 0) return;
+                JsonObjectConst next_hour = forecast[0];
+                std::string condition = next_hour["condition"] | std::string("");
+                float precipitation = next_hour["precipitation"] | NAN;
+                float probability = next_hour["precipitation_probability"] | NAN;
+                bool expected = condition.find("rain") != std::string::npos
+                  || condition.find("pour") != std::string::npos
+                  || condition.find("snow") != std::string::npos
+                  || (!isnan(precipitation) && precipitation > 0.0f
+                    && !isnan(probability) && probability >= 30.0f);
+                id(weather_should_open) = expected && !id(weather_precipitation_expected);
+                id(weather_precipitation_expected) = expected;
+            - if:
+                condition:
+                  lambda: 'return id(weather_should_open);'
+                then:
+                  - if:
+                      condition:
+                        lambda: 'return !id(sleep_active);'
+                      then:
+                        - lvgl.resume:
+                        - script.execute: open_forecast
+                  - globals.set: {id: weather_should_open, value: 'false'}
+
   - id: open_forecast
     then:
       - lvgl.page.show:
@@ -462,6 +505,15 @@ text_sensor:
     id: ha_weather_condition
     entity_id: ${weather_entity}
     internal: true
+
+interval:
+  - interval: 15min
+    then:
+      - if:
+          condition:
+            lambda: 'return id(ha_connected);'
+          then:
+            - script.execute: check_weather_reminder
 
 lvgl:
   pages:
