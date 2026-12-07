@@ -42,6 +42,15 @@ font:
     bpp: 4
     glyphs: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,!?'-_():/"
 
+  - file:
+      family: DM+Sans
+      weight: 600
+      type: gfonts
+    id: font_todo_deadline
+    size: 16
+    bpp: 4
+    glyphs: "Due: 0123456789/-"
+
 globals:
   - id: todo_selected
     type: int
@@ -73,6 +82,15 @@ globals:
   - id: todo_start_at_first_open
     type: bool
     initial_value: 'false'
+  - id: todo_reminder_check_pending
+    type: bool
+    initial_value: 'false'
+  - id: todo_has_overdue
+    type: bool
+    initial_value: 'false'
+  - id: todo_should_show_reminder
+    type: bool
+    initial_value: 'false'
   - id: todo_item_ids
     type: std::vector<std::string>
     restore_value: false
@@ -81,10 +99,34 @@ globals:
     type: std::vector<std::string>
     restore_value: false
     initial_value: 'std::vector<std::string>()'
+  - id: todo_item_deadlines
+    type: std::vector<std::string>
+    restore_value: false
+    initial_value: 'std::vector<std::string>()'
+  - id: todo_item_due_raw
+    type: std::vector<std::string>
+    restore_value: false
+    initial_value: 'std::vector<std::string>()'
+  - id: todo_item_overdue
+    type: std::vector<int>
+    restore_value: false
+    initial_value: 'std::vector<int>()'
   - id: todo_item_completed
     type: std::vector<int>
     restore_value: false
     initial_value: 'std::vector<int>()'
+
+interval:
+  - interval: 30min
+    then:
+      - if:
+          condition:
+            lambda: 'return id(ha_connected) && !id(todo_fetching) && !id(todo_updating);'
+          then:
+            - globals.set:
+                id: todo_reminder_check_pending
+                value: 'true'
+            - script.execute: fetch_todo_items
 
 script:
   - id: prefetch_todo_items
@@ -105,6 +147,12 @@ script:
           id: page_todo
           animation: MOVE_LEFT
       - script.execute: fetch_todo_items
+
+  - id: show_overdue_todo
+    then:
+      - lvgl.page.show:
+          id: page_todo
+          animation: MOVE_LEFT
 
   - id: fetch_todo_items
     mode: restart
@@ -127,6 +175,9 @@ script:
                 }
                 id(todo_item_ids).clear();
                 id(todo_item_titles).clear();
+                id(todo_item_deadlines).clear();
+                id(todo_item_due_raw).clear();
+                id(todo_item_overdue).clear();
                 id(todo_item_completed).clear();
                 JsonVariantConst payload = response["response"];
                 if (payload.isNull()) payload = response;
@@ -150,12 +201,85 @@ script:
                     if (completed != (pass == 1)) continue;
                     std::string title = item["summary"] | item["title"] | item["name"] | "Untitled task";
                     std::string item_id = item["uid"] | item["id"] | title;
+                    std::string due = item["due"] | "";
+                    std::string deadline;
+                    if (due.size() >= 10 && due[4] == '-' && due[7] == '-') {
+                      deadline = "Due: " + due.substr(8, 2) + "/" + due.substr(5, 2)
+                        + "/" + due.substr(0, 4);
+                      if (due.size() >= 16 && due[10] == 'T') {
+                        deadline += " " + due.substr(11, 5);
+                      }
+                    }
                     id(todo_item_ids).push_back(item_id);
                     id(todo_item_titles).push_back(title);
+                    id(todo_item_deadlines).push_back(deadline);
+                    id(todo_item_due_raw).push_back(due);
                     id(todo_item_completed).push_back(completed ? 1 : 0);
                   }
                 }
                 id(todo_count) = id(todo_item_ids).size();
+                auto now = id(ha_time).now();
+                bool in_sleep_window = false;
+                auto sleep_start = id(sleep_start_time).current_option().str();
+                auto sleep_end = id(sleep_end_time).current_option().str();
+                if (sleep_start != "None" && sleep_end != "None" && now.is_valid()) {
+                  int start_hour = atoi(sleep_start.substr(0, 2).c_str());
+                  int end_hour = atoi(sleep_end.substr(0, 2).c_str());
+                  in_sleep_window = start_hour < end_hour
+                    ? now.hour >= start_hour && now.hour < end_hour
+                    : start_hour > end_hour
+                      ? now.hour >= start_hour || now.hour < end_hour
+                      : false;
+                }
+                id(todo_has_overdue) = false;
+                for (int index = 0; index < id(todo_count); index++) {
+                  bool overdue = false;
+                  const std::string &due = id(todo_item_due_raw)[index];
+                  if (!id(todo_item_completed)[index] && now.is_valid() && due.size() >= 10) {
+                    bool has_time = due.size() >= 16 && (due[10] == 'T' || due[10] == ' ');
+                    std::string normalized = due.substr(0, 10);
+                    if (has_time) {
+                      normalized += " " + due.substr(11, 5);
+                      if (due.size() >= 19 && due[16] == ':') normalized += due.substr(16, 3);
+                      else normalized += ":00";
+                    } else {
+                      normalized += " 23:59:59";
+                    }
+                    esphome::ESPTime due_time{};
+                    if (esphome::ESPTime::strptime(normalized, due_time)) {
+                      if (!has_time) {
+                        due_time.recalc_timestamp_local();
+                      } else {
+                        size_t zone_index = due.size() > 16 && due[16] == ':' ? 19 : 16;
+                        while (zone_index < due.size() && due[zone_index] != 'Z'
+                            && due[zone_index] != 'z' && due[zone_index] != '+'
+                            && due[zone_index] != '-') {
+                          zone_index++;
+                        }
+                        if (due.size() > zone_index
+                            && (due[zone_index] == 'Z' || due[zone_index] == 'z')) {
+                          due_time.recalc_timestamp_utc(false);
+                        } else if (due.size() >= zone_index + 6
+                            && (due[zone_index] == '+' || due[zone_index] == '-')
+                            && due[zone_index + 3] == ':') {
+                          due_time.recalc_timestamp_utc(false);
+                          int offset_hours = (due[zone_index + 1] - '0') * 10
+                            + due[zone_index + 2] - '0';
+                          int offset_minutes = (due[zone_index + 4] - '0') * 10
+                            + due[zone_index + 5] - '0';
+                          int offset_sign = due[zone_index] == '+' ? 1 : -1;
+                          due_time.timestamp -= offset_sign
+                            * (offset_hours * 3600 + offset_minutes * 60);
+                        } else {
+                          due_time.recalc_timestamp_local();
+                        }
+                      }
+                      overdue = due_time.timestamp >= 0 && due_time.timestamp < now.timestamp;
+                    }
+                  }
+                  id(todo_item_overdue).push_back(overdue ? 1 : 0);
+                  if (overdue) id(todo_has_overdue) = true;
+                }
                 id(todo_completed_count) = 0;
                 while (id(todo_completed_count) < id(todo_count)
                     && id(todo_item_completed)[id(todo_completed_count)]) {
@@ -176,6 +300,18 @@ script:
                 } else if (id(todo_count) == 0 || id(todo_selected) >= id(todo_count)) {
                   id(todo_selected) = 0;
                 }
+                if (id(todo_reminder_check_pending) && id(todo_has_overdue)
+                  && id(active_page).current_option().str() != "To-do"
+                  && !in_sleep_window) {
+                  for (int index = 0; index < id(todo_count); index++) {
+                    if (id(todo_item_overdue)[index]) {
+                      id(todo_selected) = index;
+                      break;
+                    }
+                  }
+                  id(todo_should_show_reminder) = true;
+                }
+                id(todo_reminder_check_pending) = false;
                 id(todo_fetching) = false;
                 id(todo_fetch_error) = !valid_response;
                 id(todo_has_fetched) = valid_response;
@@ -187,9 +323,19 @@ script:
                 }
             - script.execute: refresh_todo
             - script.execute: refresh_menu
+            - if:
+                condition:
+                  lambda: 'return id(todo_should_show_reminder);'
+                then:
+                  - script.execute: show_overdue_todo
+            - globals.set:
+                id: todo_should_show_reminder
+                value: 'false'
           on_error:
             - lambda: |-
                 id(todo_fetching) = false;
+                id(todo_reminder_check_pending) = false;
+                id(todo_should_show_reminder) = false;
                 id(todo_fetch_error) = true;
                 ESP_LOGW("todo", "todo.get_items failed: %s", error.c_str());
             - script.execute: refresh_todo
@@ -203,6 +349,7 @@ script:
             lambda: 'return id(todo_fetching);'
           then:
             - globals.set: {id: todo_fetching, value: 'false'}
+            - globals.set: {id: todo_reminder_check_pending, value: 'false'}
             - globals.set: {id: todo_fetch_error, value: 'true'}
             - script.execute: refresh_todo
 
@@ -316,6 +463,7 @@ script:
             lv_obj_add_flag(id(row_todo_next), LV_OBJ_FLAG_HIDDEN);
             lv_obj_add_flag(id(icon_todo_current), LV_OBJ_FLAG_HIDDEN);
             lv_label_set_text(id(lbl_todo_current), empty_state);
+            lv_label_set_text(id(lbl_todo_deadline_current), "");
             lv_obj_set_style_text_color(id(lbl_todo_current), lv_color_hex(0x89938C), 0);
             lv_label_set_text(id(lbl_todo_counter), "0 / 0");
             lv_obj_set_style_bg_color(id(row_todo_current), lv_color_hex(0x111915), 0);
@@ -331,6 +479,10 @@ script:
           lv_obj_t* rows[3] = {id(row_todo_previous), id(row_todo_current), id(row_todo_next)};
           lv_obj_t* icons[3] = {id(icon_todo_previous), id(icon_todo_current), id(icon_todo_next)};
           lv_obj_t* labels[3] = {id(lbl_todo_previous), id(lbl_todo_current), id(lbl_todo_next)};
+          lv_obj_t* deadlines[3] = {
+            id(lbl_todo_deadline_previous), id(lbl_todo_deadline_current),
+            id(lbl_todo_deadline_next)
+          };
           const int offsets[3] = {-1, 0, 1};
           for (int slot = 0; slot < 3; slot++) {
             bool selected = slot == 1;
@@ -351,11 +503,29 @@ script:
             bool completed = id(todo_item_completed)[item_index] != 0;
             lv_label_set_text(icons[slot], completed ? "\U000F0132" : "\U000F0131");
             lv_label_set_text(labels[slot], id(todo_item_titles)[item_index].c_str());
+            lv_label_set_text(deadlines[slot], id(todo_item_deadlines)[item_index].c_str());
+            if (id(todo_item_deadlines)[item_index].empty()) {
+              lv_obj_add_flag(deadlines[slot], LV_OBJ_FLAG_HIDDEN);
+            } else {
+              lv_obj_remove_flag(deadlines[slot], LV_OBJ_FLAG_HIDDEN);
+            }
             lv_obj_set_style_text_font(labels[slot],
               selected ? id(font_todo_item) : id(font_todo_item_small), 0);
+            int label_x = selected ? 70 : 60;
+            int label_y = selected ? 8 : 5;
+            int label_width = row_width - label_x - 18;
+            int label_height = (int)(row_height * (selected ? 0.64f : 0.60f));
+            lv_obj_set_size(labels[slot], label_width, label_height);
+            lv_obj_set_pos(labels[slot], label_x, label_y);
+            lv_obj_set_size(deadlines[slot], label_width, 20);
+            lv_obj_align_to(deadlines[slot], labels[slot], LV_ALIGN_OUT_BOTTOM_LEFT, 0, 0);
+            lv_obj_set_style_text_font(deadlines[slot], id(font_todo_deadline), 0);
+            lv_obj_set_style_text_color(deadlines[slot], lv_color_hex(0x89938C), 0);
             lv_obj_set_style_text_font(icons[slot], id(font_mdi_icons), 0);
             lv_obj_set_style_text_color(icons[slot],
-              completed ? lv_color_hex(0x77D99A) : lv_color_hex(0xF1B65B), 0);
+              completed ? lv_color_hex(0x77D99A)
+                : (id(todo_item_overdue)[item_index]
+                  ? lv_color_hex(0xF05252) : lv_color_hex(0xF1B65B)), 0);
             lv_obj_set_style_text_color(labels[slot],
               selected ? lv_color_hex(0xF4F7F4) : lv_color_hex(0x89938C), 0);
             lv_obj_set_style_bg_color(rows[slot],
@@ -422,12 +592,19 @@ lvgl:
                         clickable: false
                     - label:
                         id: lbl_todo_previous
-                        align: LEFT_MID
-                        x: 60
-                        width: 76%
-                        long_mode: WRAP
+                        align: TOP_LEFT
+                        width: "76%"
+                        height: "60%"
+                        long_mode: DOT
                         text: ""
                         text_font: font_todo_item_small
+                        text_color: col_todo_muted
+                    - label:
+                        id: lbl_todo_deadline_previous
+                        align: TOP_LEFT
+                        width: "76%"
+                        text: ""
+                        text_font: font_todo_deadline
                         text_color: col_todo_muted
 
               - obj:
@@ -454,14 +631,20 @@ lvgl:
                           - script.execute: todo_toggle_selected
                     - label:
                         id: lbl_todo_current
-                        align: LEFT_MID
-                        x: 70
-                        width: 74%
-                        height: 86%
-                        long_mode: WRAP
+                        align: TOP_LEFT
+                        width: "74%"
+                        height: "64%"
+                        long_mode: DOT
                         text: "Loading tasks..."
                         text_font: font_todo_item
                         text_color: 0xF4F7F4
+                    - label:
+                        id: lbl_todo_deadline_current
+                        align: TOP_LEFT
+                        width: "74%"
+                        text: ""
+                        text_font: font_todo_deadline
+                        text_color: col_todo_muted
 
               - obj:
                   id: row_todo_next
@@ -485,12 +668,19 @@ lvgl:
                         clickable: false
                     - label:
                         id: lbl_todo_next
-                        align: LEFT_MID
-                        x: 60
-                        width: 76%
-                        long_mode: WRAP
+                        align: TOP_LEFT
+                        width: "76%"
+                        height: "60%"
+                        long_mode: DOT
                         text: ""
                         text_font: font_todo_item_small
+                        text_color: col_todo_muted
+                    - label:
+                        id: lbl_todo_deadline_next
+                        align: TOP_LEFT
+                        width: "76%"
+                        text: ""
+                        text_font: font_todo_deadline
                         text_color: col_todo_muted
 
               - label:
