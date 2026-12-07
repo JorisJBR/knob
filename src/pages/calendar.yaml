@@ -1,0 +1,387 @@
+color:
+  - id: col_calendar_bg
+    hex: "080B0A"
+  - id: col_calendar_panel
+    hex: "111915"
+  - id: col_calendar_border
+    hex: "263B2D"
+  - id: col_calendar_accent
+    hex: "72D6D0"
+  - id: col_calendar_muted
+    hex: "89938C"
+
+font:
+  - file:
+      family: DM+Sans
+      weight: 700
+      type: gfonts
+    id: font_calendar_title
+    size: 28
+    bpp: 4
+    glyphs: "CALENDR"
+
+  - file:
+      family: DM+Sans
+      weight: 600
+      type: gfonts
+    id: font_calendar_event
+    size: 30
+    bpp: 4
+    glyphs: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,!?'-_():/"
+
+  - file:
+      family: DM+Sans
+      weight: 600
+      type: gfonts
+    id: font_calendar_event_small
+    size: 21
+    bpp: 4
+    glyphs: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,!?'-_():/"
+
+globals:
+  - id: calendar_selected
+    type: int
+    initial_value: '0'
+  - id: calendar_count
+    type: int
+    initial_value: '0'
+  - id: calendar_fetching
+    type: bool
+    initial_value: 'false'
+  - id: calendar_fetch_error
+    type: bool
+    initial_value: 'false'
+  - id: calendar_animating
+    type: bool
+    initial_value: 'false'
+  - id: calendar_scroll_direction
+    type: int
+    initial_value: '0'
+  - id: calendar_events
+    type: std::vector<std::string>
+    restore_value: false
+    initial_value: 'std::vector<std::string>()'
+  - id: calendar_event_starts
+    type: std::vector<std::string>
+    restore_value: false
+    initial_value: 'std::vector<std::string>()'
+
+script:
+  - id: prefetch_calendar_events
+    mode: restart
+    then:
+      - delay: 2s
+      - if:
+          condition:
+            lambda: 'return id(ha_connected);'
+          then:
+            - script.execute: fetch_calendar_events
+
+  - id: open_calendar
+    then:
+      - globals.set: {id: calendar_selected, value: '0'}
+      - lvgl.page.show:
+          id: page_calendar
+          animation: MOVE_LEFT
+      - script.execute: fetch_calendar_events
+
+  - id: fetch_calendar_events
+    mode: restart
+    then:
+      - globals.set: {id: calendar_fetching, value: 'true'}
+      - globals.set: {id: calendar_fetch_error, value: 'false'}
+      - script.execute: refresh_calendar
+      - script.execute: calendar_fetch_timeout
+      - homeassistant.action:
+          action: calendar.get_events
+          data:
+            entity_id: "${calendar_entities}"
+            start_date_time: !lambda |-
+              const time_t start = id(ha_time).now().timestamp;
+              struct tm start_tm;
+              gmtime_r(&start, &start_tm);
+              char value[24];
+              strftime(value, sizeof(value), "%Y-%m-%dT%H:%M:%SZ", &start_tm);
+              return std::string(value);
+            end_date_time: !lambda |-
+              const time_t end = id(ha_time).now().timestamp + 86400;
+              struct tm end_tm;
+              gmtime_r(&end, &end_tm);
+              char value[24];
+              strftime(value, sizeof(value), "%Y-%m-%dT%H:%M:%SZ", &end_tm);
+              return std::string(value);
+          capture_response: true
+          on_success:
+            - lambda: |-
+                id(calendar_events).clear();
+                id(calendar_event_starts).clear();
+                JsonVariantConst payload = response["response"];
+                if (payload.isNull()) payload = response;
+                bool valid_response = payload.is<JsonObjectConst>();
+                JsonObjectConst calendars = payload.as<JsonObjectConst>();
+                for (JsonPairConst calendar : calendars) {
+                  JsonVariantConst event_data = calendar.value()["events"];
+                  if (!event_data.is<JsonArrayConst>()) continue;
+                  for (JsonObjectConst event : event_data.as<JsonArrayConst>()) {
+                    std::string start = event["start"] | "";
+                    std::string summary = event["summary"] | event["title"] | "Untitled event";
+                    if (start.empty()) continue;
+                    std::string event_time = start.size() >= 16 && start[10] == 'T'
+                      ? start.substr(11, 5) : std::string("All day");
+                    std::string event_label = event_time + "  " + summary;
+                    auto position = id(calendar_event_starts).begin();
+                    while (position != id(calendar_event_starts).end() && *position <= start) ++position;
+                    size_t index = position - id(calendar_event_starts).begin();
+                    id(calendar_event_starts).insert(position, start);
+                    id(calendar_events).insert(id(calendar_events).begin() + index, event_label);
+                    if (id(calendar_events).size() > 12) {
+                      id(calendar_events).pop_back();
+                      id(calendar_event_starts).pop_back();
+                    }
+                  }
+                }
+                id(calendar_count) = id(calendar_events).size();
+                if (id(calendar_selected) >= id(calendar_count)) id(calendar_selected) = 0;
+                id(calendar_fetching) = false;
+                id(calendar_fetch_error) = !valid_response;
+                if (!valid_response) {
+                  char response_summary[192];
+                  serializeJson(response, response_summary, sizeof(response_summary));
+                  ESP_LOGW("calendar", "calendar.get_events response was invalid: %s", response_summary);
+                }
+            - script.execute: refresh_calendar
+          on_error:
+            - lambda: |-
+                id(calendar_fetching) = false;
+                id(calendar_fetch_error) = true;
+                ESP_LOGW("calendar", "calendar.get_events failed: %s", error.c_str());
+            - script.execute: refresh_calendar
+
+  - id: calendar_fetch_timeout
+    mode: restart
+    then:
+      - delay: 8s
+      - if:
+          condition:
+            lambda: 'return id(calendar_fetching);'
+          then:
+            - globals.set: {id: calendar_fetching, value: 'false'}
+            - globals.set: {id: calendar_fetch_error, value: 'true'}
+            - script.execute: refresh_calendar
+
+  - id: select_calendar_previous
+    then:
+      - script.execute:
+          id: animate_calendar_scroll
+          direction: -1
+
+  - id: select_calendar_next
+    then:
+      - script.execute:
+          id: animate_calendar_scroll
+          direction: 1
+
+  - id: animate_calendar_scroll
+    parameters:
+      direction: int
+    then:
+      - if:
+          condition:
+            lambda: |-
+              return id(calendar_count) > 0 && !id(calendar_animating)
+                && ((direction < 0 && id(calendar_selected) > 0)
+                  || (direction > 0 && id(calendar_selected) + 1 < id(calendar_count)));
+          then:
+            - globals.set:
+                id: calendar_animating
+                value: 'true'
+            - globals.set:
+                id: calendar_scroll_direction
+                value: !lambda 'return direction;'
+            - lambda: |-
+                static lv_anim_t animation;
+                lv_anim_init(&animation);
+                lv_anim_set_var(&animation, nullptr);
+                lv_anim_set_values(&animation, 0, 100);
+                lv_anim_set_time(&animation, 220);
+                lv_anim_set_path_cb(&animation, lv_anim_path_ease_in_out);
+                lv_anim_set_exec_cb(&animation, [](void*, int32_t progress) {
+                  float scale = lv_obj_get_height(lv_scr_act()) / 480.0f;
+                  int screen_h = lv_obj_get_height(lv_scr_act());
+                  int centers[3] = {-120, -5, 120};
+                  int heights[3] = {86, 125, 86};
+                  lv_obj_t* rows[3] = {
+                    id(row_calendar_previous), id(row_calendar_current), id(row_calendar_next)
+                  };
+                  int shift = (int)(-id(calendar_scroll_direction) * progress * 1.2f * scale);
+                  for (int slot = 0; slot < 3; slot++) {
+                    int row_y = screen_h / 2 + (int)(centers[slot] * scale)
+                      - (int)(heights[slot] * scale / 2) + shift;
+                    lv_obj_set_y(rows[slot], row_y);
+                  }
+                });
+                lv_anim_set_ready_cb(&animation, [](lv_anim_t*) {
+                  id(calendar_selected) += id(calendar_scroll_direction);
+                  id(refresh_calendar).execute();
+                  id(calendar_animating) = false;
+                });
+                lv_anim_start(&animation);
+
+  - id: refresh_calendar
+    then:
+      - lambda: |-
+          int count = id(calendar_count);
+          int screen_w = lv_obj_get_width(lv_scr_act());
+          int screen_h = lv_obj_get_height(lv_scr_act());
+          float scale = screen_h / 480.0f;
+          static char counter[16];
+          if (count == 0) {
+            const char* empty_state = id(calendar_fetching) ? "Loading events..."
+              : (id(calendar_fetch_error) ? "Could not load events" : "No upcoming events");
+            lv_obj_add_flag(id(row_calendar_previous), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_add_flag(id(row_calendar_next), LV_OBJ_FLAG_HIDDEN);
+            lv_label_set_text(id(lbl_calendar_current), empty_state);
+            lv_obj_set_style_text_color(id(lbl_calendar_current), lv_color_hex(0x89938C), 0);
+            lv_label_set_text(id(lbl_calendar_counter), "0 / 0");
+            return;
+          }
+
+          if (id(calendar_selected) >= count) id(calendar_selected) = count - 1;
+          int index = id(calendar_selected);
+          snprintf(counter, sizeof(counter), "%d / %d", index + 1, count);
+          lv_label_set_text(id(lbl_calendar_counter), counter);
+          lv_obj_t* rows[3] = {
+            id(row_calendar_previous), id(row_calendar_current), id(row_calendar_next)
+          };
+          lv_obj_t* labels[3] = {
+            id(lbl_calendar_previous), id(lbl_calendar_current), id(lbl_calendar_next)
+          };
+          const int offsets[3] = {-1, 0, 1};
+          for (int slot = 0; slot < 3; slot++) {
+            bool selected = slot == 1;
+            int row_width = (int)(screen_w * (selected ? 0.90f : 0.82f));
+            int row_height = (int)((selected ? 125 : 86) * scale);
+            int row_center = screen_h / 2 + (int)((slot - 1) * 120 * scale);
+            if (selected) row_center = screen_h / 2 - (int)(5 * scale);
+            lv_obj_set_size(rows[slot], row_width, row_height);
+            lv_obj_set_pos(rows[slot], (screen_w - row_width) / 2, row_center - row_height / 2);
+            int event_index = index + offsets[slot];
+            if (event_index < 0 || event_index >= count) {
+              lv_obj_add_flag(rows[slot], LV_OBJ_FLAG_HIDDEN);
+              continue;
+            }
+            lv_obj_remove_flag(rows[slot], LV_OBJ_FLAG_HIDDEN);
+            lv_label_set_text(labels[slot], id(calendar_events)[event_index].c_str());
+            lv_obj_set_style_text_font(labels[slot],
+              selected ? id(font_calendar_event) : id(font_calendar_event_small), 0);
+            lv_obj_set_style_text_color(labels[slot],
+              selected ? lv_color_hex(0xF4F7F4) : lv_color_hex(0x89938C), 0);
+            lv_obj_set_style_bg_color(rows[slot],
+              selected ? lv_color_hex(0x18312F) : lv_color_hex(0x111915), 0);
+            lv_obj_set_style_border_color(rows[slot],
+              selected ? lv_color_hex(0x72D6D0) : lv_color_hex(0x263B2D), 0);
+            lv_obj_set_style_border_width(rows[slot], selected ? 2 : 1, 0);
+            lv_obj_set_style_opa(rows[slot], selected ? LV_OPA_COVER : LV_OPA_70, 0);
+          }
+
+lvgl:
+  pages:
+    - id: page_calendar
+      bg_color: col_calendar_bg
+      bg_opa: COVER
+      scrollbar_mode: "OFF"
+      on_load:
+        - lambda: 'id(active_page).publish_state("Calendar");'
+        - lambda: lv_obj_remove_flag(lv_scr_act(), LV_OBJ_FLAG_SCROLLABLE);
+        - script.execute: refresh_calendar
+      widgets:
+        - obj:
+            align: CENTER
+            width: 100%
+            height: 100%
+            radius: 50%
+            clip_corner: true
+            bg_color: col_calendar_bg
+            bg_opa: COVER
+            border_width: 0
+            pad_all: 0
+            scrollbar_mode: "OFF"
+            widgets:
+              - label:
+                  align: CENTER
+                  y: -40%
+                  text: "CALENDAR"
+                  text_font: font_calendar_title
+                  text_color: col_calendar_accent
+
+              - obj:
+                  id: row_calendar_previous
+                  align: TOP_LEFT
+                  width: 82%
+                  height: 18%
+                  radius: 8%
+                  bg_color: col_calendar_panel
+                  border_width: 1
+                  border_color: col_calendar_border
+                  scrollbar_mode: "OFF"
+                  widgets:
+                    - label:
+                        id: lbl_calendar_previous
+                        align: LEFT_MID
+                        x: 16
+                        width: 88%
+                        long_mode: WRAP
+                        text: ""
+                        text_font: font_calendar_event_small
+                        text_color: col_calendar_muted
+
+              - obj:
+                  id: row_calendar_current
+                  align: TOP_LEFT
+                  width: 90%
+                  height: 26%
+                  radius: 8%
+                  bg_color: col_calendar_panel
+                  border_width: 2
+                  border_color: col_calendar_accent
+                  scrollbar_mode: "OFF"
+                  widgets:
+                    - label:
+                        id: lbl_calendar_current
+                        align: LEFT_MID
+                        x: 18
+                        width: 90%
+                        height: 86%
+                        long_mode: WRAP
+                        text: "Loading events..."
+                        text_font: font_calendar_event
+                        text_color: 0xF4F7F4
+
+              - obj:
+                  id: row_calendar_next
+                  align: TOP_LEFT
+                  width: 82%
+                  height: 18%
+                  radius: 8%
+                  bg_color: col_calendar_panel
+                  border_width: 1
+                  border_color: col_calendar_border
+                  scrollbar_mode: "OFF"
+                  widgets:
+                    - label:
+                        id: lbl_calendar_next
+                        align: LEFT_MID
+                        x: 16
+                        width: 88%
+                        long_mode: WRAP
+                        text: ""
+                        text_font: font_calendar_event_small
+                        text_color: col_calendar_muted
+
+              - label:
+                  id: lbl_calendar_counter
+                  align: CENTER
+                  y: 40%
+                  text: "0 / 0"
+                  text_font: font_main
+                  text_color: col_calendar_muted
