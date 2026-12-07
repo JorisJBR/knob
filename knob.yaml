@@ -31,7 +31,7 @@ substitutions:
   energy_currency: "€"
   energy_usage_unit: "w"
   calendar_entities: calendar.gezin,calendar.dar_afvalkalender,calendar.formula_1,calendar.parcel,calendar.feestdagen_in_nederland
-
+  calendar_colors: "#0000FF,#00FF00,#FF0000,#FFFF00,#FF00FF"
 # Hardware specific?
 esphome:
   name: knob

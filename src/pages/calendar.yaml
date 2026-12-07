@@ -38,6 +38,15 @@ font:
     bpp: 4
     glyphs: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,!?'-_():/"
 
+  - file:
+      family: DM+Sans
+      weight: 700
+      type: gfonts
+    id: font_calendar_name
+    size: 18
+    bpp: 4
+    glyphs: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,!?'-_():/"
+
 globals:
   - id: calendar_selected
     type: int
@@ -65,6 +74,14 @@ globals:
     type: std::vector<std::string>
     restore_value: false
     initial_value: 'std::vector<std::string>()'
+  - id: calendar_event_colors
+    type: std::vector<uint32_t>
+    restore_value: false
+    initial_value: 'std::vector<uint32_t>()'
+  - id: calendar_event_sources
+    type: std::vector<std::string>
+    restore_value: false
+    initial_value: 'std::vector<std::string>()'
 
 script:
   - id: prefetch_calendar_events
@@ -80,7 +97,6 @@ script:
   - id: open_calendar
     then:
       - globals.set: {id: calendar_selected, value: '0'}
-      - lambda: 'id(active_page).publish_state("Calendar");'
       - lvgl.page.show:
           id: page_calendar
           animation: MOVE_LEFT
@@ -116,11 +132,57 @@ script:
             - lambda: |-
                 id(calendar_events).clear();
                 id(calendar_event_starts).clear();
+                id(calendar_event_colors).clear();
+                id(calendar_event_sources).clear();
                 JsonVariantConst payload = response["response"];
                 if (payload.isNull()) payload = response;
                 bool valid_response = payload.is<JsonObjectConst>();
                 JsonObjectConst calendars = payload.as<JsonObjectConst>();
+                std::vector<uint32_t> calendar_palette;
+                std::string colors_config = "${calendar_colors}";
+                size_t color_begin = 0;
+                while (color_begin < colors_config.size()) {
+                  size_t color_end = colors_config.find(',', color_begin);
+                  if (color_end == std::string::npos) color_end = colors_config.size();
+                  std::string color = colors_config.substr(color_begin, color_end - color_begin);
+                  if (!color.empty() && color[0] == '#') color.erase(0, 1);
+                  if (color.size() == 6) {
+                    calendar_palette.push_back((uint32_t)strtoul(color.c_str(), nullptr, 16));
+                  }
+                  color_begin = color_end + 1;
+                }
+                if (calendar_palette.empty()) calendar_palette.push_back(0x72D6D0);
+                std::vector<std::string> configured_entities;
+                std::string entities_config = "${calendar_entities}";
+                size_t entity_begin = 0;
+                while (entity_begin < entities_config.size()) {
+                  size_t entity_end = entities_config.find(',', entity_begin);
+                  if (entity_end == std::string::npos) entity_end = entities_config.size();
+                  std::string entity = entities_config.substr(entity_begin, entity_end - entity_begin);
+                  size_t first = entity.find_first_not_of(" \t");
+                  size_t last = entity.find_last_not_of(" \t");
+                  if (first != std::string::npos) {
+                    configured_entities.push_back(entity.substr(first, last - first + 1));
+                  }
+                  entity_begin = entity_end + 1;
+                }
+                size_t calendar_index = 0;
                 for (JsonPairConst calendar : calendars) {
+                  std::string calendar_entity = calendar.key().c_str();
+                  size_t source_index = calendar_index++;
+                  for (size_t configured_index = 0; configured_index < configured_entities.size(); configured_index++) {
+                    if (configured_entities[configured_index] == calendar_entity) {
+                      source_index = configured_index;
+                      break;
+                    }
+                  }
+                  uint32_t calendar_color = calendar_palette[source_index % calendar_palette.size()];
+                  std::string calendar_name = calendar_entity;
+                  size_t domain_separator = calendar_name.find('.');
+                  if (domain_separator != std::string::npos) calendar_name.erase(0, domain_separator + 1);
+                  for (char &character : calendar_name) {
+                    if (character == '_') character = ' ';
+                  }
                   JsonVariantConst event_data = calendar.value()["events"];
                   if (!event_data.is<JsonArrayConst>()) continue;
                   for (JsonObjectConst event : event_data.as<JsonArrayConst>()) {
@@ -135,9 +197,15 @@ script:
                     size_t index = position - id(calendar_event_starts).begin();
                     id(calendar_event_starts).insert(position, start);
                     id(calendar_events).insert(id(calendar_events).begin() + index, event_label);
+                    id(calendar_event_colors).insert(
+                      id(calendar_event_colors).begin() + index, calendar_color);
+                    id(calendar_event_sources).insert(
+                      id(calendar_event_sources).begin() + index, calendar_name);
                     if (id(calendar_events).size() > 12) {
                       id(calendar_events).pop_back();
                       id(calendar_event_starts).pop_back();
+                      id(calendar_event_colors).pop_back();
+                      id(calendar_event_sources).pop_back();
                     }
                   }
                 }
@@ -241,6 +309,8 @@ script:
               : (id(calendar_fetch_error) ? "Could not load events" : "No upcoming events");
             lv_obj_add_flag(id(row_calendar_previous), LV_OBJ_FLAG_HIDDEN);
             lv_obj_add_flag(id(row_calendar_next), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_add_flag(id(dot_calendar_current), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_add_flag(id(lbl_calendar_source_current), LV_OBJ_FLAG_HIDDEN);
             lv_label_set_text(id(lbl_calendar_current), empty_state);
             lv_obj_set_style_text_color(id(lbl_calendar_current), lv_color_hex(0x89938C), 0);
             lv_label_set_text(id(lbl_calendar_counter), "0 / 0");
@@ -257,6 +327,13 @@ script:
           lv_obj_t* labels[3] = {
             id(lbl_calendar_previous), id(lbl_calendar_current), id(lbl_calendar_next)
           };
+          lv_obj_t* source_labels[3] = {
+            id(lbl_calendar_source_previous), id(lbl_calendar_source_current),
+            id(lbl_calendar_source_next)
+          };
+          lv_obj_t* markers[3] = {
+            id(dot_calendar_previous), id(dot_calendar_current), id(dot_calendar_next)
+          };
           const int offsets[3] = {-1, 0, 1};
           for (int slot = 0; slot < 3; slot++) {
             bool selected = slot == 1;
@@ -272,9 +349,25 @@ script:
               continue;
             }
             lv_obj_remove_flag(rows[slot], LV_OBJ_FLAG_HIDDEN);
+            lv_obj_remove_flag(markers[slot], LV_OBJ_FLAG_HIDDEN);
+            lv_obj_remove_flag(source_labels[slot], LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_style_bg_color(markers[slot],
+              lv_color_hex(id(calendar_event_colors)[event_index]), 0);
+            lv_label_set_text(source_labels[slot],
+              id(calendar_event_sources)[event_index].c_str());
+            lv_obj_set_style_text_color(source_labels[slot],
+              lv_color_hex(id(calendar_event_colors)[event_index]), 0);
             lv_label_set_text(labels[slot], id(calendar_events)[event_index].c_str());
             lv_obj_set_style_text_font(labels[slot],
               selected ? id(font_calendar_event) : id(font_calendar_event_small), 0);
+            int text_x = selected ? 38 : 32;
+            int source_y = selected ? 12 : 7;
+            int event_y = selected ? 38 : 27;
+            int text_width = row_width - text_x - 14;
+            lv_obj_set_size(source_labels[slot], text_width, 22);
+            lv_obj_set_pos(source_labels[slot], text_x, source_y);
+            lv_obj_set_size(labels[slot], text_width, row_height - event_y - 8);
+            lv_obj_set_pos(labels[slot], text_x, event_y);
             lv_obj_set_style_text_color(labels[slot],
               selected ? lv_color_hex(0xF4F7F4) : lv_color_hex(0x89938C), 0);
             lv_obj_set_style_bg_color(rows[slot],
@@ -327,10 +420,31 @@ lvgl:
                   scrollbar_mode: "OFF"
                   widgets:
                     - label:
+                        id: lbl_calendar_source_previous
+                        align: TOP_LEFT
+                        x: 32
+                        y: 7
+                        width: 80%
+                        height: 22
+                        long_mode: DOT
+                        text: ""
+                        text_font: font_calendar_name
+                        text_color: col_calendar_accent
+                    - obj:
+                        id: dot_calendar_previous
+                        align: LEFT_MID
+                        x: 14
+                        width: 10
+                        height: 10
+                        radius: 50%
+                        bg_color: col_calendar_accent
+                        border_width: 0
+                        clickable: false
+                    - label:
                         id: lbl_calendar_previous
                         align: LEFT_MID
-                        x: 16
-                        width: 88%
+                        x: 32
+                        width: 80%
                         long_mode: WRAP
                         text: ""
                         text_font: font_calendar_event_small
@@ -348,10 +462,31 @@ lvgl:
                   scrollbar_mode: "OFF"
                   widgets:
                     - label:
+                        id: lbl_calendar_source_current
+                        align: TOP_LEFT
+                        x: 38
+                        y: 12
+                        width: 80%
+                        height: 22
+                        long_mode: DOT
+                        text: ""
+                        text_font: font_calendar_name
+                        text_color: col_calendar_accent
+                    - obj:
+                        id: dot_calendar_current
+                        align: LEFT_MID
+                        x: 16
+                        width: 10
+                        height: 10
+                        radius: 50%
+                        bg_color: col_calendar_accent
+                        border_width: 0
+                        clickable: false
+                    - label:
                         id: lbl_calendar_current
                         align: LEFT_MID
-                        x: 18
-                        width: 90%
+                        x: 38
+                        width: 80%
                         height: 86%
                         long_mode: WRAP
                         text: "Loading events..."
@@ -370,10 +505,31 @@ lvgl:
                   scrollbar_mode: "OFF"
                   widgets:
                     - label:
+                        id: lbl_calendar_source_next
+                        align: TOP_LEFT
+                        x: 32
+                        y: 7
+                        width: 80%
+                        height: 22
+                        long_mode: DOT
+                        text: ""
+                        text_font: font_calendar_name
+                        text_color: col_calendar_accent
+                    - obj:
+                        id: dot_calendar_next
+                        align: LEFT_MID
+                        x: 14
+                        width: 10
+                        height: 10
+                        radius: 50%
+                        bg_color: col_calendar_accent
+                        border_width: 0
+                        clickable: false
+                    - label:
                         id: lbl_calendar_next
                         align: LEFT_MID
-                        x: 16
-                        width: 88%
+                        x: 32
+                        width: 80%
                         long_mode: WRAP
                         text: ""
                         text_font: font_calendar_event_small
