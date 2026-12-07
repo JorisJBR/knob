@@ -6,6 +6,7 @@ packages:
   air_page:    !include src/pages/air.yaml
   music_page:  !include src/pages/music.yaml
   todo_page:   !include src/pages/todo.yaml
+  calendar_page: !include src/pages/calendar.yaml
   menu_page:   !include src/pages/menu.yaml
   alarm_page:  !include src/pages/alarm.yaml
   weather_page:  !include src/pages/weather.yaml
@@ -29,6 +30,7 @@ substitutions:
   energy_usage_entity: sensor.energy_grid_electricity_meter_energieverbruik_electricity_meter_energieproductie_net_power
   energy_currency: "€"
   energy_usage_unit: "w"
+  calendar_entities: calendar.gezin,calendar.dar_afvalkalender,calendar.formula_1,calendar.parcel,calendar.feestdagen_in_nederland
 
 # Hardware specific?
 esphome:
@@ -163,6 +165,7 @@ select:
       - Alarm
       - Camera
       - Energy
+      - Calendar
     set_action:
       - lvgl.resume:
       - lambda: |-
@@ -175,6 +178,7 @@ select:
           else if (x == "Alarm") id(open_alarm).execute();
           else if (x == "Camera") id(open_camera).execute();
           else if (x == "Energy") id(open_energy).execute();
+          else if (x == "Calendar") id(open_calendar).execute();
 
   - platform: template
     name: "Sleep Start Time"
