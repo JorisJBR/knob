@@ -47,7 +47,7 @@ font:
       weight: 600
       type: gfonts
     id: font_todo_deadline
-    size: 16
+    size: 18
     bpp: 4
     glyphs: "Due: 0123456789/-"
 
@@ -517,8 +517,8 @@ script:
             int label_height = (int)(row_height * (selected ? 0.64f : 0.60f));
             lv_obj_set_size(labels[slot], label_width, label_height);
             lv_obj_set_pos(labels[slot], label_x, label_y);
-            lv_obj_set_size(deadlines[slot], label_width, 20);
-            lv_obj_align_to(deadlines[slot], labels[slot], LV_ALIGN_OUT_BOTTOM_LEFT, 0, 0);
+            lv_obj_set_size(deadlines[slot], label_width, 24);
+            lv_obj_align_to(deadlines[slot], labels[slot], LV_ALIGN_OUT_BOTTOM_LEFT, 0, -6);
             lv_obj_set_style_text_font(deadlines[slot], id(font_todo_deadline), 0);
             lv_obj_set_style_text_color(deadlines[slot], lv_color_hex(0x89938C), 0);
             lv_obj_set_style_text_font(icons[slot], id(font_mdi_icons), 0);
