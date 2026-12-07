@@ -17,6 +17,7 @@ packages:
 # Change these to match your Home Assistant instance before flashing.
 substitutions:
   timezone: Europe/Amsterdam
+  home_zone: zone.home
   weather_entity: weather.forecast_thuis
   climate_entity: climate.airco_beneden
   music_player_entity: media_player.woonkamer
@@ -140,6 +141,11 @@ time:
 
 # Home assistant entities
 sensor:
+  - platform: homeassistant
+    id: home_occupancy
+    entity_id: ${home_zone}
+    internal: true
+
   - platform: template
     name: "Timer Remaining"
     icon: mdi:timer
@@ -252,20 +258,22 @@ script:
   - id: check_sleep_window
     then:
       - lambda: |-
+          bool nobody_home = !isnan(id(home_occupancy).state)
+            && id(home_occupancy).state <= 0;
           auto start = id(sleep_start_time).current_option().str();
           auto end = id(sleep_end_time).current_option().str();
           auto now = id(ha_time).now();
-          if (start == "None" || end == "None" || !now.is_valid()) {
-            return;
+          bool in_sleep_window = false;
+          if (start != "None" && end != "None" && now.is_valid()) {
+            int start_hour = atoi(start.substr(0, 2).c_str());
+            int end_hour = atoi(end.substr(0, 2).c_str());
+            int current_hour = now.hour;
+            in_sleep_window = start_hour < end_hour
+              ? current_hour >= start_hour && current_hour < end_hour
+              : start_hour > end_hour
+                ? current_hour >= start_hour || current_hour < end_hour
+                : false;
           }
-          int start_hour = atoi(start.substr(0, 2).c_str());
-          int end_hour = atoi(end.substr(0, 2).c_str());
-          int current_hour = now.hour;
-          bool in_sleep_window = start_hour < end_hour
-            ? current_hour >= start_hour && current_hour < end_hour
-            : start_hour > end_hour
-              ? current_hour >= start_hour || current_hour < end_hour
-              : false;
-          if (in_sleep_window) {
+          if (nobody_home || in_sleep_window) {
             id(display_backlight).turn_off().perform();
           }
