@@ -165,6 +165,7 @@ select:
       - Alarm
       - Camera
       - Energy
+      - Calendar
     set_action:
       - lvgl.resume:
       - lambda: |-
@@ -177,6 +178,7 @@ select:
           else if (x == "Alarm") id(open_alarm).execute();
           else if (x == "Camera") id(open_camera).execute();
           else if (x == "Energy") id(open_energy).execute();
+          else if (x == "Calendar") id(open_calendar).execute();
 
   - platform: template
     name: "Sleep Start Time"
