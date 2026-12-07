@@ -109,6 +109,7 @@ script:
             lv_label_set_text(id(lbl_sub),    "Home Assistant");
             id(check_boot_status).execute();
             id(prefetch_todo_items).execute();
+            id(prefetch_calendar_events).execute();
             id(refresh_light_state).execute();
           }
 
