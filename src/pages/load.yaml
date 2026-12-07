@@ -250,6 +250,8 @@ script:
             id(music_volume_down).execute();
           } else if (!id(in_notification) && page == "To-do") {
             id(select_todo_previous).execute();
+          } else if (!id(in_notification) && page == "Calendar") {
+            id(select_calendar_previous).execute();
           }
 
   - id: rotate_clockwise
@@ -280,6 +282,8 @@ script:
             id(music_volume_up).execute();
           } else if (!id(in_notification) && page == "To-do") {
             id(select_todo_next).execute();
+          } else if (!id(in_notification) && page == "Calendar") {
+            id(select_calendar_next).execute();
           }
 
 lvgl:
