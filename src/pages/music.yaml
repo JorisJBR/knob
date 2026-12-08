@@ -44,6 +44,9 @@ text_sensor:
           if (title.empty() || title == "unknown") title = id(media_player_source).state;
           if (title == "unknown") title.clear();
           lv_label_set_text(id(lbl_music_title), title.c_str());
+          if(!id(sleep_active)) {
+            id(open_music).execute();
+          }
 
   - platform: homeassistant
     id: media_player_artist
@@ -119,18 +122,9 @@ text_sensor:
           if (id(media_player_title).state.empty() || id(media_player_title).state == "unknown") {
             lv_label_set_text(id(lbl_music_title), x == "unknown" ? "" : x.c_str());
           }
-      - if:
-          condition:
-            lambda: 'return !x.empty() && x != "unknown" && x != "unavailable";'
-          then:
-            - script.execute: check_sleep
-            - script.wait: check_sleep
-            - if:
-                condition:
-                  lambda: 'return !id(sleep_active);'
-                then:
-                  - lvgl.resume:
-                  - script.execute: open_music
+          if(!id(sleep_active)) {
+            id(open_music).execute();
+          }
       - script.execute: refresh_music_source_overlay
 
   - platform: homeassistant
@@ -157,6 +151,9 @@ text_sensor:
             id(local_progress_ms) = progress;
             id(local_progress_sync_ms) = millis();
           }
+          if(!id(sleep_active)) {
+            id(open_music).execute();
+          }
       - script.execute: refresh_music_progress
 
 sensor:
@@ -166,24 +163,15 @@ sensor:
     attribute: volume_level
     internal: true
     on_value:
-      - if:
-          condition:
-            lambda: 'return !isnan(x);'
-          then:
-            - script.execute: check_sleep
-            - script.wait: check_sleep
-            - if:
-                condition:
-                  lambda: 'return !id(sleep_active);'
-                then:
-                  - lvgl.resume:
-                  - script.execute: open_music
       - lambda: |-
           if (isnan(x) || (int32_t)(id(music_volume_override_until_ms) - millis()) > 0) return;
           int v = (int)(x * 100.0f + 0.5f);
           if (v < 0) v = 0;
           if (v > 100) v = 100;
           id(music_volume) = v;
+          if(!id(sleep_active)) {
+            id(open_music).execute();
+          }
       - script.execute: refresh_music_volume
 
   - platform: homeassistant
@@ -266,6 +254,7 @@ globals:
 script:
   - id: open_music
     then:
+      - lvgl.resume:
       - lvgl.page.show:
           id: page_music
           animation: MOVE_LEFT

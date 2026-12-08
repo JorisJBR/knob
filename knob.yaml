@@ -33,7 +33,7 @@ substitutions:
   energy_usage_unit: "w"
   calendar_entities: calendar.entity1,calendar.entity2,calendar.entity3
   calendar_colors: "#0000FF,#00FF00,#FF0000"
-# Hardware specific?
+
 esphome:
   name: knob
   friendly_name: Knob
@@ -111,12 +111,14 @@ lvgl:
     then:
       - lvgl.resume:
   on_idle:
-    - timeout: 60s
+    - timeout: 30s
       then:
-        - script.execute: dim_clock
         - light.turn_on:
             id: display_backlight
             brightness: 50%
+    - timeout: 60s
+      then:
+        - script.execute: dim_clock
     - timeout: 300s
       then:
         - script.execute: check_sleep
@@ -132,6 +134,9 @@ lvgl:
         - light.turn_off: display_backlight
   on_resume: 
     then:
+      - light.turn_on:
+          id: display_backlight
+          brightness: 100%
       - script.execute: wake_clock
 
 time:

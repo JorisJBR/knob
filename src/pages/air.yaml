@@ -75,18 +75,9 @@ sensor:
           if (isnan(x)) return;
           if ((int32_t)(id(air_temp_override_until_ms) - millis()) > 0) return;
           id(air_temp) = (int)(x * 2.0f + 0.5f);
-      - if:
-          condition:
-            lambda: 'return !isnan(x);'
-          then:
-            - script.execute: check_sleep
-            - script.wait: check_sleep
-            - if:
-                condition:
-                  lambda: 'return !id(sleep_active);'
-                then:
-                  - lvgl.resume:
-                  - script.execute: open_air
+          if(!id(sleep_active)) {
+            id(open_air).execute();
+          }
       - script.execute: refresh_air
 
   - platform: homeassistant
@@ -118,18 +109,11 @@ sensor:
     entity_id: ${climate_entity}
     attribute: current_temperature
     on_value:
-      - if:
-          condition:
-            lambda: 'return !isnan(x);'
-          then:
-            - script.execute: check_sleep
-            - script.wait: check_sleep
-            - if:
-                condition:
-                  lambda: 'return !id(sleep_active);'
-                then:
-                  - lvgl.resume:
-                  - script.execute: open_air
+      - lambda: |-
+          if (isnan(x)) return;
+          if(!id(sleep_active)) {
+            id(open_air).execute();
+          }
       - script.execute: refresh_air
 
 text_sensor:
@@ -186,6 +170,7 @@ text_sensor:
 script:
   - id: open_air
     then:
+      - lvgl.resume:
       - lvgl.page.show:
           id: page_air
           animation: MOVE_LEFT

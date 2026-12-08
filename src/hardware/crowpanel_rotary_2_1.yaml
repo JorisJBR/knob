@@ -2,7 +2,7 @@ esphome:
   build_flags:
     - -DBOARD_HAS_PSRAM
   on_boot:
-  # Bring up panel power before toggling RESET, then small delays. Based on Elecrow sample code, though colors are off
+  # Bring up panel power before toggling RESET, then small delays. Based on Elecrow sample code
     - priority: 800
       then:
         - output.turn_on: lcd_power
@@ -17,6 +17,7 @@ esphome:
         - output.turn_on: tp_reset
         - delay: 120ms
         - output.turn_on: tp_intr
+
 esp32:
   board: esp32-s3-devkitc-1
   variant: esp32s3

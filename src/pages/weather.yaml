@@ -127,6 +127,7 @@ script:
 
   - id: open_forecast
     then:
+      - lvgl.resume:
       - lvgl.page.show:
           id: page_weather
           animation: MOVE_TOP
