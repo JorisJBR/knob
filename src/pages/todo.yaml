@@ -528,7 +528,6 @@ script:
             lv_obj_set_style_opa(rows[slot], selected ? LV_OPA_COVER : LV_OPA_70, 0);
           }
 
-
 lvgl:
   pages:
     - id: page_todo
