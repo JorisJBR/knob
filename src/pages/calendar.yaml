@@ -180,6 +180,7 @@ script:
   - id: open_calendar
     then:
       - globals.set: {id: calendar_selected, value: '0'}
+      - lvgl.resume:
       - lvgl.page.show:
           id: page_calendar
           animation: MOVE_LEFT

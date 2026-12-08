@@ -44,7 +44,6 @@ text_sensor:
           if (title.empty() || title == "unknown") title = id(media_player_source).state;
           if (title == "unknown") title.clear();
           lv_label_set_text(id(lbl_music_title), title.c_str());
-          id(check_sleep).execute();
           if(!id(sleep_active)) {
             id(open_music).execute();
           }
@@ -123,7 +122,6 @@ text_sensor:
           if (id(media_player_title).state.empty() || id(media_player_title).state == "unknown") {
             lv_label_set_text(id(lbl_music_title), x == "unknown" ? "" : x.c_str());
           }
-          id(check_sleep).execute();
           if(!id(sleep_active)) {
             id(open_music).execute();
           }
@@ -153,7 +151,6 @@ text_sensor:
             id(local_progress_ms) = progress;
             id(local_progress_sync_ms) = millis();
           }
-          id(check_sleep).execute();
           if(!id(sleep_active)) {
             id(open_music).execute();
           }
@@ -172,7 +169,6 @@ sensor:
           if (v < 0) v = 0;
           if (v > 100) v = 100;
           id(music_volume) = v;
-          id(check_sleep).execute();
           if(!id(sleep_active)) {
             id(open_music).execute();
           }

@@ -95,7 +95,6 @@ sensor:
             if(id(energy_usage) < id(energy_usage_threshold)
               && x > id(energy_usage_threshold)) {
               //Only show if previous was below
-              id(check_sleep).execute();
               if(!id(sleep_active)) {
                 id(open_energy).execute();
               }
