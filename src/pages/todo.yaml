@@ -117,7 +117,7 @@ globals:
     initial_value: 'std::vector<int>()'
 
 interval:
-  - interval: 30min
+  - interval: 15min
     then:
       - if:
           condition:
@@ -143,6 +143,7 @@ script:
     then:
       - globals.set: {id: todo_selected, value: '0'}
       - globals.set: {id: todo_start_at_first_open, value: 'true'}
+      - lvgl.resume:
       - lvgl.page.show:
           id: page_todo
           animation: MOVE_LEFT

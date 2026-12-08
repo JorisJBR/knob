@@ -70,24 +70,10 @@ text_sensor:
               if (x != "unknown" && x != "unavailable" && !x.empty()) {
                 id(alarm_state) = x;
               }
-          - if:
-              condition:
-                lambda: 'return x != "unknown" && x != "unavailable" && !x.empty();'
-              then:
-                - script.execute: check_sleep
-                - script.wait: check_sleep
-                - if:
-                    condition:
-                      lambda: 'return !id(sleep_active);'
-                    then:
-                      - lvgl.resume:
-                      - script.execute: open_alarm
+              if(!id(sleep_active) || id(alarm_state) == "triggered") {
+                id(open_alarm).execute();
+              }
           - script.execute: refresh_alarm_state
-          - if:
-              condition:
-                lambda: 'return id(alarm_state) == "triggered";'
-              then:
-                - script.execute: alarm_triggered
 
   - platform: homeassistant
     id: ha_alarm_code_format
@@ -343,9 +329,7 @@ script:
   - id: open_alarm
     then:
       - lvgl.resume:
-      - light.turn_on:
-          id: display_backlight
-          brightness: 100%
+      - lvgl.page.show: page_alarm
       - lambda: |-
           id(alarm_pin).clear();
           id(alarm_pin_entry) = false;
@@ -359,7 +343,6 @@ script:
               !(id(alarm_supported_features) & id(alarm_selection))) {
             id(alarm_selection) = 0;
           }
-      - lvgl.page.show: page_alarm
       - script.execute: refresh_alarm_state
       - script.execute: refresh_alarm_pin
       - script.execute: refresh_alarm_selection
@@ -367,10 +350,6 @@ script:
   - id: close_alarm
     then:
       - script.execute: open_menu
-
-  - id: alarm_triggered
-    then:
-      - script.execute: open_alarm
 
   - id: alarm_arm_away
     then:

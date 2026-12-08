@@ -164,7 +164,6 @@ script:
                 condition:
                   lambda: 'return !id(sleep_active);'
                 then:
-                  - lvgl.resume:
                   - script.execute: open_calendar
             - globals.set: {id: calendar_should_open, value: 'false'}
 

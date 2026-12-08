@@ -47,6 +47,7 @@ image:
 script:
   - id: open_camera
     then:
+      - lvgl.resume:
       - lvgl.page.show:
           id: page_camera
           animation: MOVE_LEFT

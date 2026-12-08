@@ -65,6 +65,7 @@ globals:
 script:
   - id: open_clock
     then:
+      - lvgl.resume:
       - lvgl.page.show:
           id: page_clock
           animation: MOVE_LEFT
@@ -112,9 +113,6 @@ script:
       - lambda: 'lv_obj_remove_flag(id(arc_seconds), LV_OBJ_FLAG_HIDDEN);'
       - lambda: 'lv_obj_remove_flag(id(lbl_clock_date), LV_OBJ_FLAG_HIDDEN);'
       - script.execute: update_clock
-      - light.turn_on:
-          id: display_backlight
-          brightness: 100%
 
   - id: close_clock
     then:

@@ -15,7 +15,7 @@ text:
       then:
         - if:
             condition: 
-                lambda: 'return x != "";'
+                lambda: 'return x != "" && x != "unknown";'
             then:
             - lvgl.label.update:
                 id: notification_label

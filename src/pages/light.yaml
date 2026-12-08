@@ -51,18 +51,9 @@ text_sensor:
       - lambda: |-
           if (x == "on") id(light_on) = true;
           else if (x == "off") id(light_on) = false;
-      - if:
-          condition:
-            lambda: 'return x == "on" || x == "off";'
-          then:
-            - script.execute: check_sleep
-            - script.wait: check_sleep
-            - if:
-                condition:
-                  lambda: 'return !id(sleep_active);'
-                then:
-                  - lvgl.resume:
-                  - script.execute: open_light
+          if(!id(sleep_active)) {
+            id(open_light).execute();
+          }
       - script.execute: refresh_light_arc
       - if:
           condition:
@@ -85,6 +76,9 @@ text_sensor:
           if (pct < 1) pct = 1;
           if (pct == id(light_brightness)) return;
           id(light_brightness) = pct;
+          if(!id(sleep_active)) {
+            id(open_light).execute();
+          }
       - script.execute: refresh_light_arc
 
   - platform: homeassistant
@@ -97,6 +91,7 @@ text_sensor:
 script:
   - id: open_light
     then:
+      - lvgl.resume:
       - lvgl.page.show:
           id: page_light
           animation: MOVE_LEFT
