@@ -151,6 +151,7 @@ script:
 
   - id: show_overdue_todo
     then:
+      - lvgl.resume:
       - lvgl.page.show:
           id: page_todo
           animation: MOVE_LEFT
