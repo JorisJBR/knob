@@ -127,7 +127,7 @@ lvgl:
             condition:
               lambda: 'return id(sleep_active);'
             then:
-              - light.turn_off: display_backlight
+              - lvgl.pause:
 
   on_pause:
     then:

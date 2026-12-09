@@ -172,10 +172,6 @@ script:
                   id(close_menu).execute();
                   return;
                 }
-                if (id(active_page).current_option().str() == "Music") {
-                  id(open_music_source_selector).execute();
-                  return;
-                }
             - delay: 250ms
             - globals.set: {id: button_debounce, value: 'false'}
   
@@ -206,7 +202,7 @@ script:
             - globals.set: {id: button_debounce, value: 'true'}
             - lambda: |-
                 if (id(music_source_selecting)) id(confirm_music_source).execute();
-                else id(play_toggle).execute();
+                else id(open_music_source_selector).execute();
       - if:
           condition:
             lambda: 'return id(active_page).current_option().str() == "To-do" && !id(in_menu) && !id(in_notification) && !id(button_debounce);'
