@@ -13,7 +13,7 @@ font:
       weight: 500
       type: gfonts
     id: font_air_label
-    size: 36
+    size: 30
     bpp: 4
     glyphs: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .:%\xc2\xb0/-"
 
@@ -111,7 +111,7 @@ sensor:
     on_value:
       - lambda: |-
           if (isnan(x)) return;
-          id(refresh_air).execute();
+      - script.execute: refresh_air
 
 text_sensor:
   - platform: homeassistant
@@ -125,8 +125,14 @@ text_sensor:
     on_value:
       - lambda: |-
           if ((int32_t)(id(air_hvac_override_until_ms) - millis()) > 0) return;
+          std::string current_mode = x;
+          size_t separator = current_mode.rfind('.');
+          if (separator != std::string::npos) current_mode.erase(0, separator + 1);
+          for (char &c : current_mode) {
+            if (c >= 'A' && c <= 'Z') c = c - 'A' + 'a';
+          }
           for (size_t i = 0; i < id(air_hvac_modes).size(); i++) {
-            if (id(air_hvac_modes)[i] == x) {
+            if (id(air_hvac_modes)[i] == current_mode) {
               id(air_hvac_mode_index) = i;
               break;
             }
@@ -159,8 +165,21 @@ text_sensor:
           while (!mode.empty() && mode.front() == ' ') mode.erase(mode.begin());
           while (!mode.empty() && mode.back() == ' ') mode.pop_back();
           if (!mode.empty()) id(air_hvac_modes).push_back(mode);
+          for (std::string &supported_mode : id(air_hvac_modes)) {
+            size_t separator = supported_mode.rfind('.');
+            if (separator != std::string::npos) supported_mode.erase(0, separator + 1);
+            for (char &c : supported_mode) {
+              if (c >= 'A' && c <= 'Z') c = c - 'A' + 'a';
+            }
+          }
+          std::string current_mode = id(ha_air_hvac_mode).state;
+          size_t separator = current_mode.rfind('.');
+          if (separator != std::string::npos) current_mode.erase(0, separator + 1);
+          for (char &c : current_mode) {
+            if (c >= 'A' && c <= 'Z') c = c - 'A' + 'a';
+          }
           for (size_t i = 0; i < id(air_hvac_modes).size(); i++) {
-            if (id(air_hvac_modes)[i] == id(ha_air_hvac_mode).state) {
+            if (id(air_hvac_modes)[i] == current_mode) {
               id(air_hvac_mode_index) = i;
               break;
             }
@@ -257,35 +276,40 @@ script:
           lv_label_set_text(id(lbl_air_info), sbuf);
 
           std::string hvac_mode = id(ha_air_hvac_mode).state;
-          if (id(air_hvac_mode_index) >= 0 && id(air_hvac_mode_index) < id(air_hvac_modes).size()) {
+          if ((int32_t)(id(air_hvac_override_until_ms) - millis()) > 0 &&
+              id(air_hvac_mode_index) >= 0 && id(air_hvac_mode_index) < id(air_hvac_modes).size()) {
             hvac_mode = id(air_hvac_modes)[id(air_hvac_mode_index)];
           }
+          size_t mode_separator = hvac_mode.rfind('.');
+          if (mode_separator != std::string::npos) hvac_mode.erase(0, mode_separator + 1);
+          for (char &c : hvac_mode) {
+            if (c >= 'A' && c <= 'Z') c = c - 'A' + 'a';
+          }
           std::string mode_label = hvac_mode;
+          lv_color_t mode_color = lv_color_hex(0x9E9E9E);
           if (hvac_mode == "heat") {
             mode_label = "Verwarmen";
+            mode_color = lv_color_hex(0xFF9800);
           } else if (hvac_mode == "cool") {
             mode_label = "Koelen";
+            mode_color = lv_color_hex(0x03A9F4);
           } else if (hvac_mode == "auto") {
             mode_label = "Auto";
+            mode_color = lv_color_hex(0x4CAF50);
           } else if (hvac_mode == "off") {
             mode_label = "Uit";
           } else if (hvac_mode == "heat_cool") {
             mode_label = "Verwarmen/koelen";
+            mode_color = lv_color_hex(0x4CAF50);
           } else if (hvac_mode == "dry") {
             mode_label = "Drogen";
+            mode_color = lv_color_hex(0x4CAF50);
           } else if (hvac_mode == "fan_only") {
             mode_label = "Ventileren";
+            mode_color = lv_color_hex(0x4CAF50);
           }
           lv_label_set_text(id(lbl_air_hvac_mode), mode_label.c_str());
 
-          lv_color_t mode_color = lv_color_hex(0x9E9E9E);
-          if (hvac_mode == "heat") {
-            mode_color = lv_color_hex(0xFF9800);
-          } else if (hvac_mode == "cool") {
-            mode_color = lv_color_hex(0x03A9F4);
-          } else if (hvac_mode == "auto") {
-            mode_color = lv_color_hex(0x4CAF50);
-          }
           lv_obj_set_style_arc_color(id(air_set_arc), mode_color, LV_PART_INDICATOR);
           lv_obj_set_style_border_color(id(air_set_arc), mode_color, LV_PART_KNOB);
           lv_obj_set_style_border_color(id(btn_air_mode), mode_color, LV_PART_MAIN);
