@@ -125,9 +125,22 @@ text_sensor:
     on_value:
       - lambda: |-
           if ((int32_t)(id(air_hvac_override_until_ms) - millis()) > 0) return;
-          std::string current_mode = x;
-          size_t separator = current_mode.rfind('.');
-          if (separator != std::string::npos) current_mode.erase(0, separator + 1);
+          auto normalize_mode = [](std::string mode) {
+            size_t separator = mode.rfind('.');
+            if (separator != std::string::npos) mode.erase(0, separator + 1);
+            for (char &c : mode) {
+              if (c >= 'A' && c <= 'Z') c = c - 'A' + 'a';
+            }
+            if (mode.find("heat_cool") != std::string::npos) return std::string("heat_cool");
+            if (mode.find("fan_only") != std::string::npos) return std::string("fan_only");
+            if (mode.find("heat") != std::string::npos) return std::string("heat");
+            if (mode.find("cool") != std::string::npos) return std::string("cool");
+            if (mode.find("auto") != std::string::npos) return std::string("auto");
+            if (mode.find("off") != std::string::npos) return std::string("off");
+            if (mode.find("dry") != std::string::npos) return std::string("dry");
+            return mode;
+          };
+          std::string current_mode = normalize_mode(x);
           for (char &c : current_mode) {
             if (c >= 'A' && c <= 'Z') c = c - 'A' + 'a';
           }
@@ -165,19 +178,25 @@ text_sensor:
           while (!mode.empty() && mode.front() == ' ') mode.erase(mode.begin());
           while (!mode.empty() && mode.back() == ' ') mode.pop_back();
           if (!mode.empty()) id(air_hvac_modes).push_back(mode);
-          for (std::string &supported_mode : id(air_hvac_modes)) {
-            size_t separator = supported_mode.rfind('.');
-            if (separator != std::string::npos) supported_mode.erase(0, separator + 1);
-            for (char &c : supported_mode) {
+          auto normalize_mode = [](std::string value) {
+            size_t separator = value.rfind('.');
+            if (separator != std::string::npos) value.erase(0, separator + 1);
+            for (char &c : value) {
               if (c >= 'A' && c <= 'Z') c = c - 'A' + 'a';
             }
+            if (value.find("heat_cool") != std::string::npos) return std::string("heat_cool");
+            if (value.find("fan_only") != std::string::npos) return std::string("fan_only");
+            if (value.find("heat") != std::string::npos) return std::string("heat");
+            if (value.find("cool") != std::string::npos) return std::string("cool");
+            if (value.find("auto") != std::string::npos) return std::string("auto");
+            if (value.find("off") != std::string::npos) return std::string("off");
+            if (value.find("dry") != std::string::npos) return std::string("dry");
+            return value;
+          };
+          for (std::string &supported_mode : id(air_hvac_modes)) {
+            supported_mode = normalize_mode(supported_mode);
           }
-          std::string current_mode = id(ha_air_hvac_mode).state;
-          size_t separator = current_mode.rfind('.');
-          if (separator != std::string::npos) current_mode.erase(0, separator + 1);
-          for (char &c : current_mode) {
-            if (c >= 'A' && c <= 'Z') c = c - 'A' + 'a';
-          }
+          std::string current_mode = normalize_mode(id(ha_air_hvac_mode).state);
           for (size_t i = 0; i < id(air_hvac_modes).size(); i++) {
             if (id(air_hvac_modes)[i] == current_mode) {
               id(air_hvac_mode_index) = i;
@@ -240,7 +259,7 @@ script:
   - id: air_hvac_mode_commit
     mode: restart
     then:
-      - delay: 800ms
+      - delay: 1200ms
       - if:
           condition:
             lambda: 'return !id(air_hvac_modes).empty();'
@@ -285,6 +304,13 @@ script:
           for (char &c : hvac_mode) {
             if (c >= 'A' && c <= 'Z') c = c - 'A' + 'a';
           }
+          if (hvac_mode.find("heat_cool") != std::string::npos) hvac_mode = "heat_cool";
+          else if (hvac_mode.find("fan_only") != std::string::npos) hvac_mode = "fan_only";
+          else if (hvac_mode.find("heat") != std::string::npos) hvac_mode = "heat";
+          else if (hvac_mode.find("cool") != std::string::npos) hvac_mode = "cool";
+          else if (hvac_mode.find("auto") != std::string::npos) hvac_mode = "auto";
+          else if (hvac_mode.find("off") != std::string::npos) hvac_mode = "off";
+          else if (hvac_mode.find("dry") != std::string::npos) hvac_mode = "dry";
           std::string mode_label = hvac_mode;
           lv_color_t mode_color = lv_color_hex(0x9E9E9E);
           if (hvac_mode == "heat") {
