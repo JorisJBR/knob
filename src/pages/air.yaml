@@ -13,7 +13,7 @@ font:
       weight: 500
       type: gfonts
     id: font_air_label
-    size: 28
+    size: 30
     bpp: 4
     glyphs: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .:%\xc2\xb0/-"
 
@@ -111,9 +111,6 @@ sensor:
     on_value:
       - lambda: |-
           if (isnan(x)) return;
-          if(!id(sleep_active)) {
-            id(open_air).execute();
-          }
       - script.execute: refresh_air
 
 text_sensor:
@@ -128,11 +125,33 @@ text_sensor:
     on_value:
       - lambda: |-
           if ((int32_t)(id(air_hvac_override_until_ms) - millis()) > 0) return;
+          auto normalize_mode = [](std::string mode) {
+            size_t separator = mode.rfind('.');
+            if (separator != std::string::npos) mode.erase(0, separator + 1);
+            for (char &c : mode) {
+              if (c >= 'A' && c <= 'Z') c = c - 'A' + 'a';
+            }
+            if (mode.find("heat_cool") != std::string::npos) return std::string("heat_cool");
+            if (mode.find("fan_only") != std::string::npos) return std::string("fan_only");
+            if (mode.find("heat") != std::string::npos) return std::string("heat");
+            if (mode.find("cool") != std::string::npos) return std::string("cool");
+            if (mode.find("auto") != std::string::npos) return std::string("auto");
+            if (mode.find("off") != std::string::npos) return std::string("off");
+            if (mode.find("dry") != std::string::npos) return std::string("dry");
+            return mode;
+          };
+          std::string current_mode = normalize_mode(x);
+          for (char &c : current_mode) {
+            if (c >= 'A' && c <= 'Z') c = c - 'A' + 'a';
+          }
           for (size_t i = 0; i < id(air_hvac_modes).size(); i++) {
-            if (id(air_hvac_modes)[i] == x) {
+            if (id(air_hvac_modes)[i] == current_mode) {
               id(air_hvac_mode_index) = i;
               break;
             }
+          }
+          if(!id(sleep_active)) {
+            id(open_air).execute();
           }
       - script.execute: refresh_air
 
@@ -159,8 +178,27 @@ text_sensor:
           while (!mode.empty() && mode.front() == ' ') mode.erase(mode.begin());
           while (!mode.empty() && mode.back() == ' ') mode.pop_back();
           if (!mode.empty()) id(air_hvac_modes).push_back(mode);
+          auto normalize_mode = [](std::string value) {
+            size_t separator = value.rfind('.');
+            if (separator != std::string::npos) value.erase(0, separator + 1);
+            for (char &c : value) {
+              if (c >= 'A' && c <= 'Z') c = c - 'A' + 'a';
+            }
+            if (value.find("heat_cool") != std::string::npos) return std::string("heat_cool");
+            if (value.find("fan_only") != std::string::npos) return std::string("fan_only");
+            if (value.find("heat") != std::string::npos) return std::string("heat");
+            if (value.find("cool") != std::string::npos) return std::string("cool");
+            if (value.find("auto") != std::string::npos) return std::string("auto");
+            if (value.find("off") != std::string::npos) return std::string("off");
+            if (value.find("dry") != std::string::npos) return std::string("dry");
+            return value;
+          };
+          for (std::string &supported_mode : id(air_hvac_modes)) {
+            supported_mode = normalize_mode(supported_mode);
+          }
+          std::string current_mode = normalize_mode(id(ha_air_hvac_mode).state);
           for (size_t i = 0; i < id(air_hvac_modes).size(); i++) {
-            if (id(air_hvac_modes)[i] == id(ha_air_hvac_mode).state) {
+            if (id(air_hvac_modes)[i] == current_mode) {
               id(air_hvac_mode_index) = i;
               break;
             }
@@ -221,7 +259,7 @@ script:
   - id: air_hvac_mode_commit
     mode: restart
     then:
-      - delay: 800ms
+      - delay: 1200ms
       - if:
           condition:
             lambda: 'return !id(air_hvac_modes).empty();'
@@ -257,32 +295,47 @@ script:
           lv_label_set_text(id(lbl_air_info), sbuf);
 
           std::string hvac_mode = id(ha_air_hvac_mode).state;
+          if ((int32_t)(id(air_hvac_override_until_ms) - millis()) > 0 &&
+              id(air_hvac_mode_index) >= 0 && id(air_hvac_mode_index) < id(air_hvac_modes).size()) {
+            hvac_mode = id(air_hvac_modes)[id(air_hvac_mode_index)];
+          }
+          size_t mode_separator = hvac_mode.rfind('.');
+          if (mode_separator != std::string::npos) hvac_mode.erase(0, mode_separator + 1);
+          for (char &c : hvac_mode) {
+            if (c >= 'A' && c <= 'Z') c = c - 'A' + 'a';
+          }
+          if (hvac_mode.find("heat_cool") != std::string::npos) hvac_mode = "heat_cool";
+          else if (hvac_mode.find("fan_only") != std::string::npos) hvac_mode = "fan_only";
+          else if (hvac_mode.find("heat") != std::string::npos) hvac_mode = "heat";
+          else if (hvac_mode.find("cool") != std::string::npos) hvac_mode = "cool";
+          else if (hvac_mode.find("auto") != std::string::npos) hvac_mode = "auto";
+          else if (hvac_mode.find("off") != std::string::npos) hvac_mode = "off";
+          else if (hvac_mode.find("dry") != std::string::npos) hvac_mode = "dry";
           std::string mode_label = hvac_mode;
+          lv_color_t mode_color = lv_color_hex(0x9E9E9E);
           if (hvac_mode == "heat") {
             mode_label = "Verwarmen";
+            mode_color = lv_color_hex(0xFF9800);
           } else if (hvac_mode == "cool") {
             mode_label = "Koelen";
+            mode_color = lv_color_hex(0x03A9F4);
           } else if (hvac_mode == "auto") {
             mode_label = "Auto";
+            mode_color = lv_color_hex(0x4CAF50);
           } else if (hvac_mode == "off") {
             mode_label = "Uit";
           } else if (hvac_mode == "heat_cool") {
             mode_label = "Verwarmen/koelen";
+            mode_color = lv_color_hex(0x4CAF50);
           } else if (hvac_mode == "dry") {
             mode_label = "Drogen";
+            mode_color = lv_color_hex(0x4CAF50);
           } else if (hvac_mode == "fan_only") {
             mode_label = "Ventileren";
+            mode_color = lv_color_hex(0x4CAF50);
           }
           lv_label_set_text(id(lbl_air_hvac_mode), mode_label.c_str());
 
-          lv_color_t mode_color = lv_color_hex(0x9E9E9E);
-          if (hvac_mode == "heat") {
-            mode_color = lv_color_hex(0xFF9800);
-          } else if (hvac_mode == "cool") {
-            mode_color = lv_color_hex(0x03A9F4);
-          } else if (hvac_mode == "auto") {
-            mode_color = lv_color_hex(0x4CAF50);
-          }
           lv_obj_set_style_arc_color(id(air_set_arc), mode_color, LV_PART_INDICATOR);
           lv_obj_set_style_border_color(id(air_set_arc), mode_color, LV_PART_KNOB);
           lv_obj_set_style_border_color(id(btn_air_mode), mode_color, LV_PART_MAIN);
@@ -371,7 +424,7 @@ lvgl:
               - label:
                   id: lbl_air_info
                   align: CENTER
-                  y: 30%
+                  y: 32%
                   text: "Currently 22.0\xc2\xb0C"
                   text_font: font_air_label
                   text_color: col_air_subtext
