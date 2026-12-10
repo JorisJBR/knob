@@ -13,7 +13,7 @@ font:
       weight: 500
       type: gfonts
     id: font_air_label
-    size: 28
+    size: 36
     bpp: 4
     glyphs: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .:%\xc2\xb0/-"
 
@@ -111,10 +111,7 @@ sensor:
     on_value:
       - lambda: |-
           if (isnan(x)) return;
-          if(!id(sleep_active)) {
-            id(open_air).execute();
-          }
-      - script.execute: refresh_air
+          id(refresh_air).execute();
 
 text_sensor:
   - platform: homeassistant
@@ -133,6 +130,9 @@ text_sensor:
               id(air_hvac_mode_index) = i;
               break;
             }
+          }
+          if(!id(sleep_active)) {
+            id(open_air).execute();
           }
       - script.execute: refresh_air
 
@@ -257,6 +257,9 @@ script:
           lv_label_set_text(id(lbl_air_info), sbuf);
 
           std::string hvac_mode = id(ha_air_hvac_mode).state;
+          if (id(air_hvac_mode_index) >= 0 && id(air_hvac_mode_index) < id(air_hvac_modes).size()) {
+            hvac_mode = id(air_hvac_modes)[id(air_hvac_mode_index)];
+          }
           std::string mode_label = hvac_mode;
           if (hvac_mode == "heat") {
             mode_label = "Verwarmen";
@@ -371,7 +374,7 @@ lvgl:
               - label:
                   id: lbl_air_info
                   align: CENTER
-                  y: 30%
+                  y: 32%
                   text: "Currently 22.0\xc2\xb0C"
                   text_font: font_air_label
                   text_color: col_air_subtext
