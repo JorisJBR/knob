@@ -65,11 +65,14 @@ globals:
 script:
   - id: open_clock
     then:
+      - lambda: 'id(active_page).publish_state("Clock");'
+      - lambda: 'lv_obj_remove_flag(id(arc_seconds), LV_OBJ_FLAG_HIDDEN);'
+      - lambda: 'lv_obj_remove_flag(id(lbl_clock_date), LV_OBJ_FLAG_HIDDEN);'
       - lvgl.resume:
       - lvgl.page.show:
           id: page_clock
           animation: MOVE_LEFT
-      - script.execute: wake_clock
+      - script.execute: update_clock
 
   - id: update_date
     then:
@@ -106,12 +109,6 @@ script:
           lv_obj_add_flag(id(lbl_clock_date), LV_OBJ_FLAG_HIDDEN);
 
       - lvgl.page.show: page_clock
-      - script.execute: update_clock
-
-  - id: wake_clock
-    then:
-      - lambda: 'lv_obj_remove_flag(id(arc_seconds), LV_OBJ_FLAG_HIDDEN);'
-      - lambda: 'lv_obj_remove_flag(id(lbl_clock_date), LV_OBJ_FLAG_HIDDEN);'
       - script.execute: update_clock
 
   - id: close_clock
@@ -151,7 +148,7 @@ script:
               id(timer_running) = false;
               id(timer_done) = true;
               id(timer_blink) = true;
-              id(wake_clock).execute();
+              id(open_clock).execute();
             }
           }
           //Timer finished
@@ -297,7 +294,6 @@ lvgl:
               screen_width >= 400 ? id(font_clock) : id(font_l),
               0
             );
-        - lambda: 'id(active_page).publish_state("Clock");'
       widgets:
         - arc:
             id: arc_seconds

@@ -137,7 +137,7 @@ lvgl:
       - light.turn_on:
           id: display_backlight
           brightness: 100%
-      - script.execute: wake_clock
+      - script.execute: close_menu
 
 time:
   - platform: homeassistant
