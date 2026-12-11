@@ -141,12 +141,8 @@ text_sensor:
           ESP_LOGD("Media Player", "Read media player status: %s", x.c_str());
           if (x == "idle" || x == "paused" || x == "unavailable" || x == "off" || x == "unknown") {
             id(music_playing) = false;
-            lv_label_set_text(id(play_label), "${icon_play}");
-            lv_obj_clear_flag(id(play_btn), LV_OBJ_FLAG_HIDDEN);
           } else if (x == "playing" || x == "buffering") {
             id(music_playing) = true;
-            lv_label_set_text(id(play_label), "${icon_play}");
-            lv_obj_add_flag(id(play_btn), LV_OBJ_FLAG_HIDDEN);
           }
           float pos_s = id(ha_media_position).state;
           float dur_s = id(ha_media_duration).state;
@@ -385,9 +381,6 @@ script:
           if (will_play && id(local_progress_sync_ms) == 0) {
             id(local_progress_sync_ms) = millis();
           }
-          lv_label_set_text(id(play_label), "${icon_play}");
-          if (will_play) lv_obj_add_flag(id(play_btn), LV_OBJ_FLAG_HIDDEN);
-          else lv_obj_clear_flag(id(play_btn), LV_OBJ_FLAG_HIDDEN);
       - if:
           condition:
             lambda: |-
@@ -595,32 +588,6 @@ lvgl:
                               id(local_duration_ms) * lv_slider_get_value(id(music_track_slider)) / 100000.0f);
                             return std::string(position);
 
-              - button:
-                  id: play_btn
-                  align: CENTER
-                  x: 0
-                  y: 32%
-                  width: 14%
-                  height: 10%
-                  radius: 5%
-                  bg_color: col_music_play_btn
-                  bg_opa: COVER
-                  shadow_opa: TRANSP
-                  border_width: 0
-                  scrollbar_mode: "OFF"
-                  on_press:
-                    - script.execute: play_toggle
-                  on_boot:
-                    - lambda: |-
-                        lv_group_remove_obj(id(play_btn));
-                  widgets:
-                    - label:
-                        id: play_label
-                        text_font: montserrat_48
-                        text: ${icon_play}
-                        text_color: 0xFFFFFF
-                        align: CENTER
-
               - obj:
                   id: music_source_overlay
                   align: CENTER
@@ -727,9 +694,6 @@ interval:
           bool use_local_state = (int32_t)(id(music_state_override_until_ms) - now_ms) > 0;
           bool playing = use_local_state ? id(music_playing) : server_playing;
           id(music_playing) = playing;
-          lv_label_set_text(id(play_label), "${icon_play}");
-          if (playing) lv_obj_add_flag(id(play_btn), LV_OBJ_FLAG_HIDDEN);
-          else lv_obj_clear_flag(id(play_btn), LV_OBJ_FLAG_HIDDEN);
 
           // Read HA media_player attributes
           float spin_pos_s = id(ha_media_position).state;
