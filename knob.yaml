@@ -3,8 +3,8 @@ packages:
   load_page:   !include src/pages/load.yaml
   clock_page:  !include src/pages/clock.yaml
   light_page:  !include src/pages/light.yaml
-  air_page:    !include src/pages/air.yaml
-  music_page:  !include src/pages/music.yaml
+  climate_page: !include src/pages/climate.yaml
+  music_page:  !include src/pages/media.yaml
   todo_page:   !include src/pages/todo.yaml
   calendar_page: !include src/pages/calendar.yaml
   menu_page:   !include src/pages/menu.yaml
@@ -188,7 +188,7 @@ select:
       - lambda: |-
           if (x == "Clock") id(open_clock).execute();
           else if (x == "Light") id(open_light).execute();
-          else if (x == "Climate") id(open_air).execute();
+          else if (x == "Climate") id(open_climate).execute();
           else if (x == "Music") id(open_music).execute();
           else if (x == "To-do") id(open_todo).execute();
           else if (x == "Weather") id(open_forecast).execute();

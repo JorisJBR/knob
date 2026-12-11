@@ -72,7 +72,7 @@ script:
           const std::string page = id(active_page).current_option().str();
           if      (page == "To-do")   id(open_todo).execute();
           else if (page == "Light")   id(open_light).execute();
-          else if (page == "Climate") id(open_air).execute();
+          else if (page == "Climate") id(open_climate).execute();
           else if (page == "Music")   id(open_music).execute();
           else if (page == "Weather") id(open_forecast).execute();
           else if (page == "Alarm")   id(open_alarm).execute();
@@ -88,7 +88,7 @@ script:
           int sel = id(menu_sel);
           if      (sel == 0) { id(open_todo).execute(); }
           else if (sel == 1) { id(open_light).execute(); }
-          else if (sel == 2) { id(open_air).execute(); }
+          else if (sel == 2) { id(open_climate).execute(); }
           else if (sel == 3) { id(open_music).execute(); }
           else if (sel == 4) { id(open_forecast).execute(); }
           else if (sel == 5) { id(open_alarm).execute(); }
@@ -380,7 +380,7 @@ script:
           std::string titles[10] = {
             "To-do",
             id(ha_light_fname).state.empty() ? "Light" : id(ha_light_fname).state,
-            id(ha_air_fname).state.empty() ? "Climate" : id(ha_air_fname).state,
+            id(ha_climate_fname).state.empty() ? "Climate" : id(ha_climate_fname).state,
             id(media_player_fname).state.empty() ? "Music" : id(media_player_fname).state,
             "Weather", 
             "Alarm", 
@@ -392,8 +392,8 @@ script:
 
           char ac_temperature[16];
           char home_temperature[16];
-          snprintf(ac_temperature, sizeof(ac_temperature), "%.1f", id(ha_air_target_temp).state);
-          snprintf(home_temperature, sizeof(home_temperature), "%.1f", id(ha_temperature).state);
+          snprintf(ac_temperature, sizeof(ac_temperature), "%.1f", id(ha_climate_target_temp).state);
+          snprintf(home_temperature, sizeof(home_temperature), "%.1f", id(ha_climate_current_temp).state);
           int todo_done_count = 0;
           for (int completed : id(todo_item_completed)) {
             if (completed) todo_done_count++;
@@ -424,7 +424,7 @@ script:
             id(light_on)
               ? std::to_string(id(light_brightness)) + " %"
               : std::string("Off"),
-            id(ha_air_hvac_mode).state + " - " + ac_temperature + "C",
+            id(ha_climate_hvac_mode).state + " - " + ac_temperature + "C",
             id(media_player_status).state + " - " + id(media_player_title).state,
             "Hourly forecast",
             id(alarm_state),

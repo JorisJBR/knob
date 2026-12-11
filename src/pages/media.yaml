@@ -67,14 +67,18 @@ text_sensor:
     attribute: source_list
     on_value:
       - lambda: |-
-          id(music_sources).clear();
-          if (x.empty() || x == "unknown" || x == "[]") return;
+          if (x.empty() || x == "unknown") return;
+          if (x == "[]") {
+            id(music_sources).clear();
+            return;
+          }
+          std::vector<std::string> parsed_sources;
           std::string item;
           char quote = 0;
           bool escaped = false;
           auto append_item = [&]() {
             if (item.empty()) return;
-            id(music_sources).push_back(item);
+            parsed_sources.push_back(item);
             item.clear();
           };
           for (char c : x) {
@@ -95,6 +99,8 @@ text_sensor:
             }
           }
           append_item();
+          if (parsed_sources.empty()) return;
+          id(music_sources) = std::move(parsed_sources);
           if (!id(music_source_selecting) || id(music_source_index) < 0) {
             for (size_t index = 0; index < id(music_sources).size(); index++) {
               if (id(music_sources)[index] == id(media_player_source).state) {

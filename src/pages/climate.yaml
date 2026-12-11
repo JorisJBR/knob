@@ -3,7 +3,7 @@ font:
       family: DM+Sans
       weight: 500
       type: gfonts
-    id: font_air_temp
+    id: font_climate_temp
     size: 140
     bpp: 4
     glyphs: "0123456789.\xc2\xb0"
@@ -12,119 +12,119 @@ font:
       family: DM+Sans
       weight: 500
       type: gfonts
-    id: font_air_label
+    id: font_climate_label
     size: 30
     bpp: 4
     glyphs: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .:%\xc2\xb0/-"
 
   - file: "gfonts://Roboto"
-    id: font_air_degree
+    id: font_climate_degree
     size: 80
     bpp: 4
     glyphs: "\xc2\xb0"
 
 color:
-  - id: col_air_bg
+  - id: col_climate_bg
     hex: "000000"
-  - id: col_air_track
+  - id: col_climate_track
     hex: "EAEAEA"
-  - id: col_air_text
+  - id: col_climate_text
     hex: "FFFFFF"
-  - id: col_air_subtext
+  - id: col_climate_subtext
     hex: "666666"
-  - id: col_air_heat
+  - id: col_climate_heat
     hex: "FF9800"
-  - id: col_air_cool
+  - id: col_climate_cool
     hex: "03A9F4"
-  - id: col_air_auto
+  - id: col_climate_auto
     hex: "4CAF50"
-  - id: col_air_off
+  - id: col_climate_off
     hex: "9E9E9E"
 
 globals:
-  - id: air_temp
+  - id: climate_temp
     type: int
     initial_value: '40'   # stored as 2x degrees
-  - id: air_temp_min
+  - id: climate_temp_min
     type: int
     initial_value: '30'
-  - id: air_temp_max
+  - id: climate_temp_max
     type: int
     initial_value: '70'
-  - id: air_hvac_modes
+  - id: climate_hvac_modes
     type: std::vector<std::string>
     restore_value: false
     initial_value: 'std::vector<std::string>()'
-  - id: air_hvac_mode_index
+  - id: climate_hvac_mode_index
     type: int
     initial_value: '0'
-  - id: air_temp_override_until_ms
+  - id: climate_temp_override_until_ms
     type: uint32_t
     initial_value: '0'
-  - id: air_hvac_override_until_ms
+  - id: climate_hvac_override_until_ms
     type: uint32_t
     initial_value: '0'
 
 sensor:
   - platform: homeassistant
-    id: ha_air_target_temp
+    id: ha_climate_target_temp
     entity_id: ${climate_entity}
     attribute: temperature
     on_value:
       - lambda: |-
           if (isnan(x)) return;
-          if ((int32_t)(id(air_temp_override_until_ms) - millis()) > 0) return;
-          id(air_temp) = (int)(x * 2.0f + 0.5f);
+          if ((int32_t)(id(climate_temp_override_until_ms) - millis()) > 0) return;
+          id(climate_temp) = (int)(x * 2.0f + 0.5f);
           if(!id(sleep_active)) {
-            id(open_air).execute();
+            id(open_climate).execute();
           }
-      - script.execute: refresh_air
+      - script.execute: refresh_climate
 
   - platform: homeassistant
-    id: ha_air_min_temp
+    id: ha_climate_min_temp
     entity_id: ${climate_entity}
     attribute: min_temp
     internal: true
     on_value:
       - lambda: |-
           if (isnan(x)) return;
-          id(air_temp_min) = (int)(x * 2.0f + 0.5f);
-          if (id(air_temp) < id(air_temp_min)) id(air_temp) = id(air_temp_min);
-      - script.execute: refresh_air
+          id(climate_temp_min) = (int)(x * 2.0f + 0.5f);
+          if (id(climate_temp) < id(climate_temp_min)) id(climate_temp) = id(climate_temp_min);
+      - script.execute: refresh_climate
 
   - platform: homeassistant
-    id: ha_air_max_temp
+    id: ha_climate_max_temp
     entity_id: ${climate_entity}
     attribute: max_temp
     internal: true
     on_value:
       - lambda: |-
           if (isnan(x)) return;
-          id(air_temp_max) = (int)(x * 2.0f + 0.5f);
-          if (id(air_temp) > id(air_temp_max)) id(air_temp) = id(air_temp_max);
-      - script.execute: refresh_air
+          id(climate_temp_max) = (int)(x * 2.0f + 0.5f);
+          if (id(climate_temp) > id(climate_temp_max)) id(climate_temp) = id(climate_temp_max);
+      - script.execute: refresh_climate
 
   - platform: homeassistant
-    id: ha_air_current_temp
+    id: ha_climate_current_temp
     entity_id: ${climate_entity}
     attribute: current_temperature
     on_value:
       - lambda: |-
           if (isnan(x)) return;
-      - script.execute: refresh_air
+      - script.execute: refresh_climate
 
 text_sensor:
   - platform: homeassistant
-    id: ha_air_fname
+    id: ha_climate_fname
     entity_id: ${climate_entity}
     attribute: friendly_name
 
   - platform: homeassistant
-    id: ha_air_hvac_mode
+    id: ha_climate_hvac_mode
     entity_id: ${climate_entity}
     on_value:
       - lambda: |-
-          if ((int32_t)(id(air_hvac_override_until_ms) - millis()) > 0) return;
+          if ((int32_t)(id(climate_hvac_override_until_ms) - millis()) > 0) return;
           auto normalize_mode = [](std::string mode) {
             size_t separator = mode.rfind('.');
             if (separator != std::string::npos) mode.erase(0, separator + 1);
@@ -144,32 +144,32 @@ text_sensor:
           for (char &c : current_mode) {
             if (c >= 'A' && c <= 'Z') c = c - 'A' + 'a';
           }
-          for (size_t i = 0; i < id(air_hvac_modes).size(); i++) {
-            if (id(air_hvac_modes)[i] == current_mode) {
-              id(air_hvac_mode_index) = i;
+          for (size_t i = 0; i < id(climate_hvac_modes).size(); i++) {
+            if (id(climate_hvac_modes)[i] == current_mode) {
+              id(climate_hvac_mode_index) = i;
               break;
             }
           }
           if(!id(sleep_active)) {
-            id(open_air).execute();
+            id(open_climate).execute();
           }
-      - script.execute: refresh_air
+      - script.execute: refresh_climate
 
   - platform: homeassistant
-    id: ha_air_hvac_modes
+    id: ha_climate_hvac_modes
     entity_id: ${climate_entity}
     attribute: hvac_modes
     internal: true
     on_value:
       - lambda: |-
-          id(air_hvac_modes).clear();
+          id(climate_hvac_modes).clear();
           std::string mode;
           for (char c : x) {
             if (c == '[' || c == ']' || c == '\'' || c == '"') continue;
             if (c == ',') {
               while (!mode.empty() && mode.front() == ' ') mode.erase(mode.begin());
               while (!mode.empty() && mode.back() == ' ') mode.pop_back();
-              if (!mode.empty()) id(air_hvac_modes).push_back(mode);
+              if (!mode.empty()) id(climate_hvac_modes).push_back(mode);
               mode.clear();
             } else {
               mode += c;
@@ -177,7 +177,7 @@ text_sensor:
           }
           while (!mode.empty() && mode.front() == ' ') mode.erase(mode.begin());
           while (!mode.empty() && mode.back() == ' ') mode.pop_back();
-          if (!mode.empty()) id(air_hvac_modes).push_back(mode);
+          if (!mode.empty()) id(climate_hvac_modes).push_back(mode);
           auto normalize_mode = [](std::string value) {
             size_t separator = value.rfind('.');
             if (separator != std::string::npos) value.erase(0, separator + 1);
@@ -193,51 +193,51 @@ text_sensor:
             if (value.find("dry") != std::string::npos) return std::string("dry");
             return value;
           };
-          for (std::string &supported_mode : id(air_hvac_modes)) {
+          for (std::string &supported_mode : id(climate_hvac_modes)) {
             supported_mode = normalize_mode(supported_mode);
           }
-          std::string current_mode = normalize_mode(id(ha_air_hvac_mode).state);
-          for (size_t i = 0; i < id(air_hvac_modes).size(); i++) {
-            if (id(air_hvac_modes)[i] == current_mode) {
-              id(air_hvac_mode_index) = i;
+          std::string current_mode = normalize_mode(id(ha_climate_hvac_mode).state);
+          for (size_t i = 0; i < id(climate_hvac_modes).size(); i++) {
+            if (id(climate_hvac_modes)[i] == current_mode) {
+              id(climate_hvac_mode_index) = i;
               break;
             }
           }
-      - script.execute: refresh_air
+      - script.execute: refresh_climate
 
 script:
-  - id: open_air
+  - id: open_climate
     then:
       - lvgl.resume:
       - lvgl.page.show:
-          id: page_air
+          id: page_climate
           animation: MOVE_LEFT
 
-  - id: close_air
+  - id: close_climate
     then:
       - script.execute: open_menu
 
-  - id: air_temp_up
+  - id: climate_temp_up
     then:
       - lambda: |-
-          int v = id(air_temp) + id(encoder_step_multiplier);
-          if (v > id(air_temp_max)) v = id(air_temp_max);
-          id(air_temp) = v;
-          id(air_temp_override_until_ms) = millis() + 2000;
-      - script.execute: refresh_air
-      - script.execute: air_temp_commit
+          int v = id(climate_temp) + id(encoder_step_multiplier);
+          if (v > id(climate_temp_max)) v = id(climate_temp_max);
+          id(climate_temp) = v;
+          id(climate_temp_override_until_ms) = millis() + 2000;
+      - script.execute: refresh_climate
+      - script.execute: climate_temp_commit
 
-  - id: air_temp_down
+  - id: climate_temp_down
     then:
       - lambda: |-
-          int v = id(air_temp) - id(encoder_step_multiplier);
-          if (v < id(air_temp_min)) v = id(air_temp_min);
-          id(air_temp) = v;
-          id(air_temp_override_until_ms) = millis() + 2000;
-      - script.execute: refresh_air
-      - script.execute: air_temp_commit
+          int v = id(climate_temp) - id(encoder_step_multiplier);
+          if (v < id(climate_temp_min)) v = id(climate_temp_min);
+          id(climate_temp) = v;
+          id(climate_temp_override_until_ms) = millis() + 2000;
+      - script.execute: refresh_climate
+      - script.execute: climate_temp_commit
 
-  - id: air_temp_commit
+  - id: climate_temp_commit
     mode: restart
     then:
       - delay: 1200ms
@@ -245,59 +245,59 @@ script:
           service: climate.set_temperature
           data:
             entity_id: ${climate_entity}
-            temperature: !lambda 'return std::to_string(id(air_temp) / 2.0f);'
+            temperature: !lambda 'return std::to_string(id(climate_temp) / 2.0f);'
 
-  - id: air_toggle_mode
+  - id: climate_toggle_mode
     then:
       - lambda: |-
-          if (id(air_hvac_modes).size() < 2) return;
-          id(air_hvac_mode_index) = (id(air_hvac_mode_index) + 1) % id(air_hvac_modes).size();
-          id(air_hvac_override_until_ms) = millis() + 2000;
-      - script.execute: refresh_air
-      - script.execute: air_hvac_mode_commit
+          if (id(climate_hvac_modes).size() < 2) return;
+          id(climate_hvac_mode_index) = (id(climate_hvac_mode_index) + 1) % id(climate_hvac_modes).size();
+          id(climate_hvac_override_until_ms) = millis() + 2000;
+      - script.execute: refresh_climate
+      - script.execute: climate_hvac_mode_commit
 
-  - id: air_hvac_mode_commit
+  - id: climate_hvac_mode_commit
     mode: restart
     then:
       - delay: 1200ms
       - if:
           condition:
-            lambda: 'return !id(air_hvac_modes).empty();'
+            lambda: 'return !id(climate_hvac_modes).empty();'
           then:
             - homeassistant.service:
                 service: climate.set_hvac_mode
                 data:
                   entity_id: ${climate_entity}
-                  hvac_mode: !lambda 'return id(air_hvac_modes)[id(air_hvac_mode_index)];'
+                  hvac_mode: !lambda 'return id(climate_hvac_modes)[id(climate_hvac_mode_index)];'
 
-  - id: refresh_air
+  - id: refresh_climate
     then:
       - lambda: |-
           int screen_width = lv_obj_get_width(lv_scr_act());
-          lv_obj_set_style_text_font(id(lbl_air_temp),
-            screen_width >= 400 ? id(font_air_temp) : id(font_air_label), 0);
-          lv_obj_set_style_text_font(id(lbl_air_temp_degree),
-            screen_width >= 400 ? id(font_air_degree) : id(font_air_label), 0);
-          int t = id(air_temp);
+          lv_obj_set_style_text_font(id(lbl_climate_temp),
+            screen_width >= 400 ? id(font_climate_temp) : id(font_climate_label), 0);
+          lv_obj_set_style_text_font(id(lbl_climate_temp_degree),
+            screen_width >= 400 ? id(font_climate_degree) : id(font_climate_label), 0);
+          int t = id(climate_temp);
           static char tbuf[16];
           if (t % 2 == 0) {
             snprintf(tbuf, sizeof(tbuf), "%d", t / 2);
           } else {
             snprintf(tbuf, sizeof(tbuf), "%d.5", t / 2);
           }
-          lv_label_set_text(id(lbl_air_temp), tbuf);
+          lv_label_set_text(id(lbl_climate_temp), tbuf);
 
-          float ct = id(ha_air_current_temp).state;
+          float ct = id(ha_climate_current_temp).state;
           if (isnan(ct)) ct = (float)(t / 2);
 
           static char sbuf[40];
           snprintf(sbuf, sizeof(sbuf), "Currently  %.1f\xc2\xb0" "C", ct);
-          lv_label_set_text(id(lbl_air_info), sbuf);
+          lv_label_set_text(id(lbl_climate_info), sbuf);
 
-          std::string hvac_mode = id(ha_air_hvac_mode).state;
-          if ((int32_t)(id(air_hvac_override_until_ms) - millis()) > 0 &&
-              id(air_hvac_mode_index) >= 0 && id(air_hvac_mode_index) < id(air_hvac_modes).size()) {
-            hvac_mode = id(air_hvac_modes)[id(air_hvac_mode_index)];
+          std::string hvac_mode = id(ha_climate_hvac_mode).state;
+          if ((int32_t)(id(climate_hvac_override_until_ms) - millis()) > 0 &&
+              id(climate_hvac_mode_index) >= 0 && id(climate_hvac_mode_index) < id(climate_hvac_modes).size()) {
+            hvac_mode = id(climate_hvac_modes)[id(climate_hvac_mode_index)];
           }
           size_t mode_separator = hvac_mode.rfind('.');
           if (mode_separator != std::string::npos) hvac_mode.erase(0, mode_separator + 1);
@@ -334,26 +334,26 @@ script:
             mode_label = "Ventileren";
             mode_color = lv_color_hex(0x4CAF50);
           }
-          lv_label_set_text(id(lbl_air_hvac_mode), mode_label.c_str());
+          lv_label_set_text(id(lbl_climate_hvac_mode), mode_label.c_str());
 
-          lv_obj_set_style_arc_color(id(air_set_arc), mode_color, LV_PART_INDICATOR);
-          lv_obj_set_style_border_color(id(air_set_arc), mode_color, LV_PART_KNOB);
-          lv_obj_set_style_border_color(id(btn_air_mode), mode_color, LV_PART_MAIN);
-          lv_obj_set_style_text_color(id(lbl_air_hvac_mode), mode_color, LV_PART_MAIN);
+          lv_obj_set_style_arc_color(id(climate_set_arc), mode_color, LV_PART_INDICATOR);
+          lv_obj_set_style_border_color(id(climate_set_arc), mode_color, LV_PART_KNOB);
+          lv_obj_set_style_border_color(id(btn_climate_mode), mode_color, LV_PART_MAIN);
+          lv_obj_set_style_text_color(id(lbl_climate_hvac_mode), mode_color, LV_PART_MAIN);
 
-          lv_arc_set_range(id(air_set_arc), id(air_temp_min), id(air_temp_max));
-          lv_arc_set_value(id(air_set_arc), t);
-          lv_obj_set_style_opa(id(btn_air_mode), id(air_hvac_modes).size() < 2 ? 100 : 255, LV_PART_MAIN);
+          lv_arc_set_range(id(climate_set_arc), id(climate_temp_min), id(climate_temp_max));
+          lv_arc_set_value(id(climate_set_arc), t);
+          lv_obj_set_style_opa(id(btn_climate_mode), id(climate_hvac_modes).size() < 2 ? 100 : 255, LV_PART_MAIN);
 
 lvgl:
   pages:
-    - id: page_air
-      bg_color: col_air_bg
+    - id: page_climate
+      bg_color: col_climate_bg
       bg_opa: COVER
       scrollbar_mode: "OFF"
       on_load:
         - lambda: 'id(active_page).publish_state("Climate");'
-        - script.execute: refresh_air
+        - script.execute: refresh_climate
       widgets:
         - obj:
             align: TOP_LEFT
@@ -363,14 +363,14 @@ lvgl:
             height: 100%
             radius: 50%
             clip_corner: true
-            bg_color: col_air_bg
+            bg_color: col_climate_bg
             bg_opa: COVER
             border_width: 0
             pad_all: 0
             scrollbar_mode: "OFF"
             widgets:
               - arc:
-                  id: air_set_arc
+                  id: climate_set_arc
                   align: CENTER
                   x: 0
                   y: 0
@@ -382,56 +382,56 @@ lvgl:
                   min_value: 30
                   max_value: 70
                   value: 40
-                  arc_color: col_air_track
+                  arc_color: col_climate_track
                   arc_opa: COVER
                   arc_width: 22
                   arc_rounded: true
                   adjustable: false
                   clickable: false
                   indicator:
-                    arc_color: col_air_off
+                    arc_color: col_climate_off
                     arc_width: 22
                     arc_opa: COVER
                     arc_rounded: true
                   knob:
-                    bg_color: col_air_bg
+                    bg_color: col_climate_bg
                     bg_opa: COVER
                     border_width: 4
-                    border_color: col_air_off
+                    border_color: col_climate_off
                     width: 28
                     height: 28
                     radius: 14
 
               - label:
-                  id: lbl_air_temp
+                  id: lbl_climate_temp
                   align: CENTER
                   y: 0%
                   text: "24"
-                  text_font: font_air_temp
-                  text_color: col_air_text
+                  text_font: font_climate_temp
+                  text_color: col_climate_text
                   text_align: CENTER
 
               - label:
-                  id: lbl_air_temp_degree
+                  id: lbl_climate_temp_degree
                   align: CENTER
                   x: 20%
                   y: -4%
                   text: "°"
-                  text_font: font_air_degree
-                  text_color: col_air_text
+                  text_font: font_climate_degree
+                  text_color: col_climate_text
                   text_align: CENTER
 
               - label:
-                  id: lbl_air_info
+                  id: lbl_climate_info
                   align: CENTER
                   y: 32%
                   text: "Currently 22.0\xc2\xb0C"
-                  text_font: font_air_label
-                  text_color: col_air_subtext
+                  text_font: font_climate_label
+                  text_color: col_climate_subtext
                   text_align: CENTER
 
               - obj:
-                  id: btn_air_mode
+                  id: btn_climate_mode
                   align: CENTER
                   y: -17%
                   width: 70%
@@ -439,16 +439,16 @@ lvgl:
                   radius: 0
                   bg_opa: TRANSP
                   border_width: 0
-                  border_color: col_air_off
+                  border_color: col_climate_off
                   clickable: true
                   scrollbar_mode: "OFF"
                   on_click:
-                    - script.execute: air_toggle_mode
+                    - script.execute: climate_toggle_mode
                   widgets:
                     - label:
-                        id: lbl_air_hvac_mode
+                        id: lbl_climate_hvac_mode
                         align: CENTER
                         text: "Verwarmen"
-                        text_font: font_air_label
-                        text_color: col_air_off
+                        text_font: font_climate_label
+                        text_color: col_climate_off
 

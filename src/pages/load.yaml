@@ -214,7 +214,7 @@ script:
             lambda: 'return id(active_page).current_option().str() == "Climate" && !id(in_menu) && !id(in_notification) && !id(button_debounce);'
           then:
             - globals.set: {id: button_debounce, value: 'true'}
-            - script.execute: air_toggle_mode
+            - script.execute: climate_toggle_mode
       - if:
           condition:
             lambda: 'return id(active_page).current_option().str() == "Clock" && !id(in_menu) && !id(in_notification) && !id(button_debounce);'
@@ -244,7 +244,7 @@ script:
           } else if (!id(in_notification) && page == "Clock") {
             id(timer_encoder_down).execute();
           } else if (!id(in_notification) && page == "Climate") {
-            id(air_temp_down).execute();
+            id(climate_temp_down).execute();
           } else if (!id(in_notification) && page == "Weather") {
             id(forecast_scroll_previous).execute();
           } else if (!id(in_notification) && page == "Music" && id(music_source_selecting)) {
@@ -276,7 +276,7 @@ script:
           } else if (!id(in_notification) && page == "Clock") {
             id(timer_encoder_up).execute();
           } else if (!id(in_notification) && page == "Climate") {
-            id(air_temp_up).execute();
+            id(climate_temp_up).execute();
           } else if (!id(in_notification) && page == "Weather") {
             id(forecast_scroll_next).execute();
           } else if (!id(in_notification) && page == "Music" && id(music_source_selecting)) {
