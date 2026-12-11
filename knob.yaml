@@ -128,16 +128,15 @@ lvgl:
               lambda: 'return id(sleep_active);'
             then:
               - lvgl.pause:
-
   on_pause:
     then:
-        - light.turn_off: display_backlight
+      - light.turn_off: display_backlight
   on_resume: 
     then:
       - light.turn_on:
           id: display_backlight
           brightness: 100%
-      - script.execute: close_menu
+      - script.execute: open_active_page
 
 time:
   - platform: homeassistant

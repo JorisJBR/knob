@@ -295,13 +295,7 @@ script:
           int count = id(music_sources).size();
           int index = id(music_source_index);
           if (index < 0 || index >= count) {
-            lv_label_set_text(id(lbl_music_source_selected), "SOURCE UNKNOWN");
-            char counter[16];
-            snprintf(counter, sizeof(counter), "? / %d", count);
-            lv_label_set_text(id(lbl_music_source_counter), counter);
-            lv_obj_add_flag(id(row_music_source_previous), LV_OBJ_FLAG_HIDDEN);
-            lv_obj_add_flag(id(row_music_source_next), LV_OBJ_FLAG_HIDDEN);
-            return;
+            index = 0;
           }
           id(music_source_index) = index;
           int previous = (index + count - 1) % count;
@@ -332,7 +326,7 @@ script:
                 id: music_source_selecting
                 value: 'true'
             - lambda: |-
-                id(music_source_index) = -1;
+                id(music_source_index) = id(music_sources).empty() ? -1 : 0;
                 for (size_t index = 0; index < id(music_sources).size(); index++) {
                   if (id(music_sources)[index] == id(media_player_source).state) {
                     id(music_source_index) = index;
