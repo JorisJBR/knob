@@ -102,7 +102,7 @@ script:
           else if (sel == 7) { id(open_energy).execute(); }
           else if (sel == 8) { id(open_calendar).execute(); }
           else if (sel == 9) { id(open_clock).execute(); }
-          else               { id(close_menu).execute(); }
+          id(close_menu).execute();
 
   - id: menu_scroll_up
     then:
