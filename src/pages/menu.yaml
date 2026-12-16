@@ -50,9 +50,9 @@ globals:
 script:
   - id: open_menu
     then:
-      - globals.set: {id: in_menu, value: 'true'}
       - lambda: |-
           const std::string page = id(active_page).current_option().str();
+          ESP_LOGI("menu", "selected %s", page.c_str());
           if (page == "To-do") id(menu_sel) = 0;
           else if (page == "Light") id(menu_sel) = 1;
           else if (page == "Climate") id(menu_sel) = 2;
@@ -62,47 +62,25 @@ script:
           else if (page == "Camera") id(menu_sel) = 6;
           else if (page == "Energy") id(menu_sel) = 7;
           else if (page == "Calendar") id(menu_sel) = 8;
-          else id(menu_sel) = 9;
-      - lvgl.page.show:
-          id: page_menu
-          animation: MOVE_LEFT
-
-  - id: open_active_page
-    then:
-      - lambda: |-
-          const std::string page = id(active_page).current_option().str();
-          if      (page == "To-do")   id(open_todo).execute();
-          else if (page == "Light")   id(open_light).execute();
-          else if (page == "Climate") id(open_climate).execute();
-          else if (page == "Music")   id(open_music).execute();
-          else if (page == "Weather") id(open_forecast).execute();
-          else if (page == "Alarm")   id(open_alarm).execute();
-          else if (page == "Camera")  id(open_camera).execute();
-          else if (page == "Energy")  id(open_energy).execute();
-          else if (page == "Calendar") id(open_calendar).execute();
-          else                         id(open_clock).execute();
-
-  - id: close_menu
-    then:
-      - globals.set: {id: in_menu, value: 'false'}
-      - script.execute: open_active_page
+          else id(menu_sel) = 9; //Clock
+      - lvgl.page.show: page_menu
 
   - id: menu_confirm
     then:
       - lambda: |-
           ESP_LOGI("menu", "selected item %d", id(menu_sel));
           int sel = id(menu_sel);
-          if      (sel == 0) { id(open_todo).execute(); }
-          else if (sel == 1) { id(open_light).execute(); }
-          else if (sel == 2) { id(open_climate).execute(); }
-          else if (sel == 3) { id(open_music).execute(); }
-          else if (sel == 4) { id(open_forecast).execute(); }
-          else if (sel == 5) { id(open_alarm).execute(); }
-          else if (sel == 6) { id(open_camera).execute(); }
-          else if (sel == 7) { id(open_energy).execute(); }
-          else if (sel == 8) { id(open_calendar).execute(); }
-          else if (sel == 9) { id(open_clock).execute(); }
-          id(close_menu).execute();
+          id(in_menu) = false;
+          if      (sel == 0) id(open_page).execute("To-do");
+          else if (sel == 1) id(open_page).execute("Light");
+          else if (sel == 2) id(open_page).execute("Climate");
+          else if (sel == 3) id(open_page).execute("Music");
+          else if (sel == 4) id(open_page).execute("Weather");
+          else if (sel == 5) id(open_page).execute("Alarm");
+          else if (sel == 6) id(open_page).execute("Camera");
+          else if (sel == 7) id(open_page).execute("Energy");
+          else if (sel == 8) id(open_page).execute("Calendar");
+          else               id(open_page).execute("Clock");
 
   - id: menu_scroll_up
     then:
@@ -113,6 +91,7 @@ script:
             - globals.set: {id: menu_animating, value: 'true'}
             - lambda: |-
                 // Counterclockwise arc scroll: previous item moves into center.
+                ESP_LOGI("menu", "Scroll up");
                 static lv_anim_t a;
                 lv_anim_init(&a);
                 lv_anim_set_var(&a, nullptr);
@@ -235,6 +214,7 @@ script:
           then:
             - globals.set: {id: menu_animating, value: 'true'}
             - lambda: |-
+                ESP_LOGI("menu", "Scroll down");
                 // Clockwise arc scroll: next item moves into center.
                 static lv_anim_t a;
                 lv_anim_init(&a);
@@ -352,6 +332,7 @@ script:
   - id: refresh_menu
     then:
       - lambda: |-
+          ESP_LOGI("menu", "refresh");
           const int ITEM_N = 10;
           const int SLOT_N = 5;
           const float screen_w = lv_obj_get_width(lv_scr_act());
@@ -606,7 +587,6 @@ script:
               lv_obj_set_style_transform_angle(sdots[d], 0, LV_PART_MAIN);
             }
           }
-
           // Hide the old arrow indicator (no longer needed with triangle dots)
           lv_obj_add_flag(id(menu_arrow), LV_OBJ_FLAG_HIDDEN);
 
@@ -617,10 +597,11 @@ lvgl:
       bg_opa: COVER
       scrollbar_mode: "OFF"
       on_load:
-        # - globals.set: {id: in_menu, value: 'true'}
+        - lambda: 'ESP_LOGI("menu", "load");'
+        - globals.set: {id: in_menu, value: 'true'}
         - script.execute: refresh_menu
-      # on_unload:
-        # - globals.set: {id: in_menu, value: 'false'}
+      on_unload:
+        - globals.set: {id: in_menu, value: 'false'}
       widgets:
         - obj:
             align: CENTER

@@ -76,7 +76,7 @@ sensor:
           if ((int32_t)(id(climate_temp_override_until_ms) - millis()) > 0) return;
           id(climate_temp) = (int)(x * 2.0f + 0.5f);
           if(!id(sleep_active)) {
-            id(open_climate).execute();
+            id(open_page).execute("Climate");
           }
       - script.execute: refresh_climate
 
@@ -151,7 +151,7 @@ text_sensor:
             }
           }
           if(!id(sleep_active)) {
-            id(open_climate).execute();
+            id(open_page).execute("Climate");
           }
       - script.execute: refresh_climate
 
@@ -208,14 +208,8 @@ text_sensor:
 script:
   - id: open_climate
     then:
-      - lvgl.resume:
-      - lvgl.page.show:
-          id: page_climate
-          animation: MOVE_LEFT
-
-  - id: close_climate
-    then:
-      - script.execute: open_menu
+      - lambda: 'ESP_LOGI("climate", "open");'
+      - lvgl.page.show: page_climate
 
   - id: climate_temp_up
     then:
@@ -352,7 +346,8 @@ lvgl:
       bg_opa: COVER
       scrollbar_mode: "OFF"
       on_load:
-        - lambda: 'id(active_page).publish_state("Climate");'
+        - lambda: |-
+            ESP_LOGI("climate", "load");
         - script.execute: refresh_climate
       widgets:
         - obj:

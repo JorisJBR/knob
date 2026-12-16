@@ -88,6 +88,11 @@ globals:
     initial_value: 'NAN'
 
 script:
+  - id: open_weather
+    then:    
+      - lambda: 'ESP_LOGI("weather", "open");'
+      - lvgl.page.show: page_weather
+
   - id: check_weather_reminder
     then:
       - script.execute: check_sleep
@@ -115,22 +120,10 @@ script:
                 id(weather_precipitation_expected) = expected;
             - if:
                 condition:
-                  lambda: 'return id(weather_should_open);'
+                  lambda: 'return id(weather_should_open) && !id(sleep_active);'
                 then:
-                  - if:
-                      condition:
-                        lambda: 'return !id(sleep_active);'
-                      then:
-                        - lvgl.resume:
-                        - script.execute: open_forecast
+                  - lambda: 'id(open_page).execute("Weather");'
                   - globals.set: {id: weather_should_open, value: 'false'}
-
-  - id: open_forecast
-    then:
-      - lvgl.resume:
-      - lvgl.page.show:
-          id: page_weather
-          animation: MOVE_TOP
 
   - id: switch_forecast
     then:
@@ -523,7 +516,9 @@ lvgl:
       bg_opa: COVER
       scrollbar_mode: "OFF"
       on_load:
-        - lambda: 'id(active_page).publish_state("Weather");'
+        - lambda: |-
+            ESP_LOGI("weather", "load");
+            // id(active_page).publish_state("Weather");
         - lvgl.label.update:
             id: lbl_weather
             text: "Loading..."

@@ -29,10 +29,8 @@ font:
 script:
   - id: open_energy
     then:
-      - lvgl.resume:
-      - lvgl.page.show:
-          id: page_energy
-          animation: MOVE_LEFT
+      - lambda: 'ESP_LOGI("energy", "open");'
+      - lvgl.page.show: page_energy
 
   - id: refresh_energy_display
     then:
@@ -65,7 +63,6 @@ script:
             lv_label_set_text(id(lbl_energy_usage), value);
             lv_arc_set_value(id(arc_energy_usage), (int) fminf(5000.0f, fmaxf(0.0f, id(energy_usage))));
           }
-
           const float usage = id(energy_usage);
           const lv_color_t color = isnan(usage) 
           || usage < id(energy_usage_threshold)/2 ? lv_color_hex(0x45D483)
@@ -82,7 +79,7 @@ sensor:
       - lambda: |-
           if (!isnan(x)) id(energy_price) = x;
           if(!id(sleep_active) && x > id(energy_price_threshold)) {
-            id(open_energy).execute();
+            id(open_page).execute("Energy");
           }
       - script.execute: refresh_energy_display
 
@@ -97,7 +94,7 @@ sensor:
               && x > id(energy_usage_threshold)) {
               //Only show if previous was below
               if(!id(sleep_active)) {
-                id(open_energy).execute();
+                id(open_page).execute("Energy");
               }
             }
             id(energy_usage) = x;
@@ -111,7 +108,9 @@ lvgl:
       bg_opa: COVER
       scrollbar_mode: "OFF"
       on_load:
-        - lambda: 'id(active_page).publish_state("Energy");'
+        - lambda: |-
+            ESP_LOGI("energy", "load");
+            // id(active_page).publish_state("Energy");
         - script.execute: refresh_energy_display
       widgets:
         - label:

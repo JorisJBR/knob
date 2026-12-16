@@ -178,7 +178,6 @@ touchscreen:
     update_interval: 25ms
     address: 0x15
     on_touch:
-      - lvgl.resume:
       - lambda: |-
           if (id(swipe_start_x) < 0) {
               id(swipe_start_x) = touch.x;
@@ -215,10 +214,8 @@ sensor:
     #   - debounce: 20ms
     resolution: 1
     on_clockwise:
-      - lvgl.resume:
       - script.execute: rotate_anticlockwise
     on_anticlockwise:
-      - lvgl.resume:
       - script.execute: rotate_clockwise
 
 # Front button
@@ -238,7 +235,6 @@ binary_sensor:
           - ON for at least 1000ms
         invalid_cooldown: 150ms
         then:
-          - lvgl.resume:
           - script.execute: long_press
 
       - timing:
@@ -248,7 +244,6 @@ binary_sensor:
           - OFF for at least 40ms
         invalid_cooldown: 150ms
         then:
-          - lvgl.resume:
           - script.execute: double_click
 
       - timing:
@@ -256,5 +251,4 @@ binary_sensor:
           - OFF for at least 520ms
         invalid_cooldown: 150ms
         then:
-          - lvgl.resume:
           - script.execute: single_click

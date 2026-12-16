@@ -129,6 +129,14 @@ interval:
             - script.execute: fetch_todo_items
 
 script:
+  - id: open_todo
+    then:
+      - lambda: 'ESP_LOGI("todo", "open");'
+      - globals.set: {id: todo_selected, value: '0'}
+      - globals.set: {id: todo_start_at_first_open, value: 'true'}
+      - lvgl.page.show: page_todo
+      - script.execute: fetch_todo_items
+
   - id: prefetch_todo_items
     mode: restart
     then:
@@ -138,23 +146,6 @@ script:
             lambda: 'return id(ha_connected);'
           then:
             - script.execute: fetch_todo_items
-
-  - id: open_todo
-    then:
-      - globals.set: {id: todo_selected, value: '0'}
-      - globals.set: {id: todo_start_at_first_open, value: 'true'}
-      - lvgl.resume:
-      - lvgl.page.show:
-          id: page_todo
-          animation: MOVE_LEFT
-      - script.execute: fetch_todo_items
-
-  - id: show_overdue_todo
-    then:
-      - lvgl.resume:
-      - lvgl.page.show:
-          id: page_todo
-          animation: MOVE_LEFT
 
   - id: fetch_todo_items
     mode: restart
@@ -319,7 +310,7 @@ script:
                 condition:
                   lambda: 'return id(todo_should_show_reminder);'
                 then:
-                  - script.execute: show_overdue_todo
+                  - lambda: 'id(open_page).execute("To-do");'
             - globals.set:
                 id: todo_should_show_reminder
                 value: 'false'
@@ -536,8 +527,10 @@ lvgl:
       bg_opa: COVER
       scrollbar_mode: "OFF"
       on_load:
-        - lambda: 'id(active_page).publish_state("To-do");'
-        - lambda: lv_obj_remove_flag(lv_scr_act(), LV_OBJ_FLAG_SCROLLABLE);
+        - lambda: |-
+            ESP_LOGI("todo", "load");
+            // id(active_page).publish_state("To-do");
+            // lv_obj_remove_flag(lv_scr_act(), LV_OBJ_FLAG_SCROLLABLE);
         - script.execute: refresh_todo
       widgets:
         - obj:

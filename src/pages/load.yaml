@@ -153,10 +153,10 @@ script:
             - globals.set: {id: button_debounce, value: 'true'}
             - lambda: |-
                 if (id(in_menu) || id(in_notification)) {
-                  id(close_menu).execute();
-                  return;
+                  id(open_active_page).execute();
+                } else {
+                  id(open_menu).execute();
                 }
-                id(open_menu).execute();
             - delay: 250ms
             - globals.set: {id: button_debounce, value: 'false'}
   
@@ -169,8 +169,7 @@ script:
             - globals.set: {id: button_debounce, value: 'true'}
             - lambda: |-
                 if (id(in_menu) || id(in_notification)) {
-                  id(close_menu).execute();
-                  return;
+                  id(open_active_page).execute();
                 }
             - delay: 250ms
             - globals.set: {id: button_debounce, value: 'false'}
@@ -179,120 +178,105 @@ script:
     then:
       - if:
           condition:
-            lambda: 'return (id(in_menu) || id(in_notification)) && !id(button_debounce);'
-          then:
-            - globals.set: {id: button_debounce, value: 'true'}
-            - script.execute: menu_confirm
-      - if:
-          condition:
-            lambda: 'return id(active_page).current_option().str() == "Alarm" && !id(in_menu) && !id(in_notification) && !id(button_debounce);'
-          then:
-            - globals.set: {id: button_debounce, value: 'true'}
-            - script.execute: alarm_confirm_selection
-      - if:
-          condition:
-            lambda: 'return id(active_page).current_option().str() == "Light" && !id(in_menu) && !id(in_notification) && !id(button_debounce);'
-          then:
-            - globals.set: {id: button_debounce, value: 'true'}
-            - script.execute: toggle_light_onoff
-      - if:
-          condition:
-            lambda: 'return id(active_page).current_option().str() == "Music" && !id(in_menu) && !id(in_notification) && !id(button_debounce);'
+            lambda: 'return !id(button_debounce);'
           then:
             - globals.set: {id: button_debounce, value: 'true'}
             - lambda: |-
-                if (id(music_source_selecting)) id(confirm_music_source).execute();
-                else id(open_music_source_selector).execute();
-      - if:
-          condition:
-            lambda: 'return id(active_page).current_option().str() == "To-do" && !id(in_menu) && !id(in_notification) && !id(button_debounce);'
-          then:
-            - globals.set: {id: button_debounce, value: 'true'}
-            - script.execute: todo_toggle_selected
-      - if:
-          condition:
-            lambda: 'return id(active_page).current_option().str() == "Climate" && !id(in_menu) && !id(in_notification) && !id(button_debounce);'
-          then:
-            - globals.set: {id: button_debounce, value: 'true'}
-            - script.execute: climate_toggle_mode
-      - if:
-          condition:
-            lambda: 'return id(active_page).current_option().str() == "Clock" && !id(in_menu) && !id(in_notification) && !id(button_debounce);'
-          then:
-            - globals.set: {id: button_debounce, value: 'true'}
-            - script.execute: timer_toggle
-      - if:
-          condition:
-            lambda: 'return id(active_page).current_option().str() == "Weather" && !id(in_menu) && !id(in_notification) && !id(button_debounce);'
-          then:
-            - globals.set: {id: button_debounce, value: 'true'}
-            - script.execute: switch_forecast
-      - delay: 250ms
-      - globals.set: {id: button_debounce, value: 'false'}
+                const std::string page = id(active_page).current_option().str();
+                if (id(in_notification)) {
+                  id(open_active_page).execute();
+                } else if (id(in_menu)) {
+                  id(menu_confirm).execute();
+                } else if (page == "Alarm" && !id(alarm_pin_entry)) {
+                  id(alarm_confirm_selection).execute();
+                } else if (page == "Light") {
+                  id(toggle_light_onoff).execute();
+                } else if (page == "Music") {
+                  if (id(music_source_selecting)) id(confirm_music_source).execute();
+                  else id(open_music_source_selector).execute();
+                } else if (page == "To-do") {
+                  id(todo_toggle_selected).execute();
+                } else if (page == "Climate") {
+                  id(climate_toggle_mode).execute();
+                } else if (page == "Clock") {
+                  id(timer_toggle).execute();
+                } else if (page == "Weather") {
+                  id(switch_forecast).execute();
+                }
+            - delay: 250ms
+            - globals.set: {id: button_debounce, value: 'false'}
 
   - id: rotate_anticlockwise
     then:
-      - script.execute: encoder_update_speed
-      - lambda: |-
-          const std::string page = id(active_page).current_option().str();
-          if (id(in_menu)) {
-            id(menu_scroll_up).execute();
-          } else if (!id(in_notification) && page == "Alarm" && !id(alarm_pin_entry)) {
-            id(move_alarm_selection).execute(-1);
-          } else if (!id(in_notification) && page == "Light") {
-            id(light_brightness_down).execute();
-          } else if (!id(in_notification) && page == "Clock") {
-            id(timer_encoder_down).execute();
-          } else if (!id(in_notification) && page == "Climate") {
-            id(climate_temp_down).execute();
-          } else if (!id(in_notification) && page == "Weather") {
-            id(forecast_scroll_previous).execute();
-          } else if (!id(in_notification) && page == "Music" && id(music_source_selecting)) {
-            int count = id(music_sources).size();
-            if (count > 0) {
-              id(music_source_index) = id(music_source_index) < 0
-                ? count - 1 : (id(music_source_index) + count - 1) % count;
-              id(refresh_music_source_overlay).execute();
-            }
-          } else if (!id(in_notification) && page == "Music") {
-            id(music_volume_down).execute();
-          } else if (!id(in_notification) && page == "To-do") {
-            id(select_todo_previous).execute();
-          } else if (!id(in_notification) && page == "Calendar") {
-            id(select_calendar_previous).execute();
-          }
+      - if:
+          condition:
+            lambda: 'return !id(in_notification);'
+          then:
+            - script.execute: encoder_update_speed
+            - lambda: |-
+                const std::string page = id(active_page).current_option().str();
+                if (id(in_menu)) {
+                  id(menu_scroll_up).execute();
+                } else if (page == "Alarm" && !id(alarm_pin_entry)) {
+                  id(move_alarm_selection).execute(-1);
+                } else if (page == "Light") {
+                  id(light_brightness_down).execute();
+                } else if (page == "Clock") {
+                  id(timer_encoder_down).execute();
+                } else if (page == "Climate") {
+                  id(climate_temp_down).execute();
+                } else if (page == "Weather") {
+                  id(forecast_scroll_previous).execute();
+                } else if (page == "Music" && id(music_source_selecting)) {
+                  int count = id(music_sources).size();
+                  if (count > 0) {
+                    id(music_source_index) = id(music_source_index) < 0
+                      ? count - 1 : (id(music_source_index) + count - 1) % count;
+                    id(refresh_music_source_overlay).execute();
+                  }
+                } else if (page == "Music") {
+                  id(music_volume_down).execute();
+                } else if (page == "To-do") {
+                  id(select_todo_previous).execute();
+                } else if (page == "Calendar") {
+                  id(select_calendar_previous).execute();
+                }
 
   - id: rotate_clockwise
     then:
-      - script.execute: encoder_update_speed
-      - lambda: |-
-          const std::string page = id(active_page).current_option().str();
-          if (id(in_menu)) {
-            id(menu_scroll_down).execute();
-          } else if (!id(in_notification) && page == "Alarm" && !id(alarm_pin_entry)) {
-            id(move_alarm_selection).execute(1);
-          } else if (!id(in_notification) && page == "Light") {
-            id(light_brightness_up).execute();
-          } else if (!id(in_notification) && page == "Clock") {
-            id(timer_encoder_up).execute();
-          } else if (!id(in_notification) && page == "Climate") {
-            id(climate_temp_up).execute();
-          } else if (!id(in_notification) && page == "Weather") {
-            id(forecast_scroll_next).execute();
-          } else if (!id(in_notification) && page == "Music" && id(music_source_selecting)) {
-            int count = id(music_sources).size();
-            if (count > 0) {
-              id(music_source_index) = id(music_source_index) < 0
-                ? 0 : (id(music_source_index) + 1) % count;
-              id(refresh_music_source_overlay).execute();
-            }
-          } else if (!id(in_notification) && page == "Music") {
-            id(music_volume_up).execute();
-          } else if (!id(in_notification) && page == "To-do") {
-            id(select_todo_next).execute();
-          } else if (!id(in_notification) && page == "Calendar") {
-            id(select_calendar_next).execute();
-          }
+      - if:
+          condition:
+            lambda: 'return !id(in_notification);'
+          then:
+            - script.execute: encoder_update_speed
+            - lambda: |-
+                const std::string page = id(active_page).current_option().str();
+                if (id(in_menu)) {
+                  id(menu_scroll_down).execute();
+                } else if (page == "Alarm" && !id(alarm_pin_entry)) {
+                  id(move_alarm_selection).execute(1);
+                } else if (page == "Light") {
+                  id(light_brightness_up).execute();
+                } else if (page == "Clock") {
+                  id(timer_encoder_up).execute();
+                } else if (page == "Climate") {
+                  id(climate_temp_up).execute();
+                } else if (page == "Weather") {
+                  id(forecast_scroll_next).execute();
+                } else if (page == "Music" && id(music_source_selecting)) {
+                  int count = id(music_sources).size();
+                  if (count > 0) {
+                    id(music_source_index) = id(music_source_index) < 0
+                      ? 0 : (id(music_source_index) + 1) % count;
+                    id(refresh_music_source_overlay).execute();
+                  }
+                } else if (page == "Music") {
+                  id(music_volume_up).execute();
+                } else if (page == "To-do") {
+                  id(select_todo_next).execute();
+                } else if (page == "Calendar") {
+                  id(select_calendar_next).execute();
+                }
 
   - id: check_sleep
     then:
@@ -318,6 +302,28 @@ script:
           }
           id(sleep_active) = nobody_home || in_sleep_window;
 
+  - id: open_active_page
+    then:
+      - lambda: |-
+          const std::string page = id(active_page).current_option().str();
+          ESP_LOGI("load", "opening active page %s", page.c_str());
+          if      (page == "To-do")   id(open_todo).execute();
+          else if (page == "Light")   id(open_light).execute();
+          else if (page == "Climate") id(open_climate).execute();
+          else if (page == "Music")   id(open_music).execute();
+          else if (page == "Weather") id(open_weather).execute();
+          else if (page == "Alarm")   id(open_alarm).execute();
+          else if (page == "Camera")  id(open_camera).execute();
+          else if (page == "Energy")  id(open_energy).execute();
+          else if (page == "Calendar") id(open_calendar).execute();
+          else                         id(open_clock).execute();
+
+  - id: open_page
+    parameters:
+      page: string
+    then:
+      - lambda: 'id(active_page).publish_state(page);'
+      - lvgl.resume:
 
 lvgl:
   top_layer:

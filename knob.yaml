@@ -101,8 +101,9 @@ lvgl:
   touchscreens:
     - touch
   encoders:
-    - sensor: encoder
-      enter_button: front_button
+  - sensor: encoder
+    enter_button: front_button
+  resume_on_input: true
   buffer_size: 100%
   color_depth: 16
   bg_color: col_bg
@@ -136,7 +137,11 @@ lvgl:
       - light.turn_on:
           id: display_backlight
           brightness: 100%
-      - script.execute: open_active_page
+      - if:
+          condition:
+            lambda: 'return !id(in_notification) && !id(in_menu);'
+          then:
+            - script.execute: open_active_page
 
 time:
   - platform: homeassistant
@@ -183,18 +188,7 @@ select:
       - Energy
       - Calendar
     set_action:
-      - lvgl.resume:
-      - lambda: |-
-          if (x == "Clock") id(open_clock).execute();
-          else if (x == "Light") id(open_light).execute();
-          else if (x == "Climate") id(open_climate).execute();
-          else if (x == "Music") id(open_music).execute();
-          else if (x == "To-do") id(open_todo).execute();
-          else if (x == "Weather") id(open_forecast).execute();
-          else if (x == "Alarm") id(open_alarm).execute();
-          else if (x == "Camera") id(open_camera).execute();
-          else if (x == "Energy") id(open_energy).execute();
-          else if (x == "Calendar") id(open_calendar).execute();
+      - lambda: 'id(open_page).execute(x);'
 
   - platform: template
     name: "Sleep Start Time"

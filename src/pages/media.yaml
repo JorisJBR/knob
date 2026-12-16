@@ -45,7 +45,7 @@ text_sensor:
           if (title == "unknown") title.clear();
           lv_label_set_text(id(lbl_music_title), title.c_str());
           if(!id(sleep_active)) {
-            id(open_music).execute();
+            id(open_page).execute("Music");
           }
 
   - platform: homeassistant
@@ -129,7 +129,7 @@ text_sensor:
             lv_label_set_text(id(lbl_music_title), x == "unknown" ? "" : x.c_str());
           }
           if(!id(sleep_active)) {
-            id(open_music).execute();
+            id(open_page).execute("Music");
           }
       - script.execute: refresh_music_source_overlay
 
@@ -154,7 +154,7 @@ text_sensor:
             id(local_progress_sync_ms) = millis();
           }
           if(!id(sleep_active)) {
-            id(open_music).execute();
+            id(open_page).execute("Music");
           }
       - script.execute: refresh_music_progress
 
@@ -172,7 +172,7 @@ sensor:
           if (v > 100) v = 100;
           id(music_volume) = v;
           if(!id(sleep_active)) {
-            id(open_music).execute();
+            id(open_page).execute("Music");
           }
       - script.execute: refresh_music_volume
 
@@ -256,16 +256,8 @@ globals:
 script:
   - id: open_music
     then:
-      - lvgl.resume:
-      - lvgl.page.show:
-          id: page_music
-          animation: MOVE_LEFT
-
-  - id: close_music
-    then:
-      - lvgl.page.show:
-          id: page_clock
-          animation: MOVE_RIGHT
+      - lambda: 'ESP_LOGI("media", "open");'
+      - lvgl.page.show: page_music
 
   - id: play_next
     then:
@@ -461,11 +453,9 @@ lvgl:
       bg_opa: COVER
       scrollbar_mode: "OFF"
       on_load:
-        - lambda: 'id(active_page).publish_state("Music");'
         - lambda: |-
-            int screen_width = lv_obj_get_width(lv_scr_act());
-            lv_obj_set_style_text_font(id(lbl_music_title),
-              screen_width >= 400 ? id(font_music_title) : id(font_l), 0);
+            ESP_LOGI("media", "load");
+            // id(active_page).publish_state("Music");
         - homeassistant.action:
             action: homeassistant.update_entity
             data:
