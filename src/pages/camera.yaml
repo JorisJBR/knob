@@ -13,6 +13,16 @@ text_sensor:
     entity_id: ${camera_entity}
     attribute: friendly_name
 
+binary_sensor:
+  - platform: homeassistant
+    id: ha_camera_motion
+    entity_id: ${camera_motion_entity}
+    on_state:
+      - lambda: |-
+          if (x) {
+            id(open_page).execute("Camera");
+          } 
+
 http_request:
   id: camera_http_request
   timeout: 5s

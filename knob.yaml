@@ -26,6 +26,7 @@ substitutions:
   todo_entity: todo.to_do
   alarm_entity: alarm_control_panel.entity
   camera_entity: camera.entity
+  camera_motion_entity: binary_sensor.entity
   camera_auth_header: !secret camera_auth
   camera_snapshot_url: http://homeassistant.local:8123/api/camera_proxy/${camera_entity}
   energy_price_entity: sensor.entity
