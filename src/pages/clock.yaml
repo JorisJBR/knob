@@ -17,7 +17,6 @@ font:
     bpp: 4
     glyphs: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,_:-%°/"
 
-
 color:
   - id: col_ring_progress
     hex: "5ECAD3"    # muted cyan progress
@@ -65,11 +64,25 @@ globals:
 script:
   - id: open_clock
     then:
-      - lvgl.resume:
-      - lvgl.page.show:
-          id: page_clock
-          animation: MOVE_LEFT
-      - script.execute: wake_clock
+      - lambda: |-
+          ESP_LOGI("clock", "open");
+          lv_obj_remove_flag(id(arc_seconds), LV_OBJ_FLAG_HIDDEN);
+          lv_obj_remove_flag(id(lbl_clock_date), LV_OBJ_FLAG_HIDDEN);
+      - lvgl.page.show: page_clock
+      - script.execute: update_clock
+
+  - id: dim_clock
+    then:
+      - lambda: |-
+          ESP_LOGI("clock", "dim");
+          if(!id(timer_running) && !id(timer_done)) {
+            id(timer_remaining) = 0;
+            id(timer_total) = 0;
+          }
+          lv_obj_add_flag(id(arc_seconds), LV_OBJ_FLAG_HIDDEN);
+          lv_obj_add_flag(id(lbl_clock_date), LV_OBJ_FLAG_HIDDEN);
+      - lvgl.page.show: page_clock
+      - script.execute: update_clock
 
   - id: update_date
     then:
@@ -94,29 +107,6 @@ script:
             );
             lv_label_set_text(id(lbl_clock_date), date_buf);
           }
-
-  - id: dim_clock
-    then:
-      - lambda: |-
-          if(!id(timer_running) && !id(timer_done)) {
-            id(timer_remaining) = 0;
-            id(timer_total) = 0;
-          }
-          lv_obj_add_flag(id(arc_seconds), LV_OBJ_FLAG_HIDDEN);
-          lv_obj_add_flag(id(lbl_clock_date), LV_OBJ_FLAG_HIDDEN);
-
-      - lvgl.page.show: page_clock
-      - script.execute: update_clock
-
-  - id: wake_clock
-    then:
-      - lambda: 'lv_obj_remove_flag(id(arc_seconds), LV_OBJ_FLAG_HIDDEN);'
-      - lambda: 'lv_obj_remove_flag(id(lbl_clock_date), LV_OBJ_FLAG_HIDDEN);'
-      - script.execute: update_clock
-
-  - id: close_clock
-    then:
-      - script.execute: open_menu
 
   - id: update_clock
     then:
@@ -151,7 +141,7 @@ script:
               id(timer_running) = false;
               id(timer_done) = true;
               id(timer_blink) = true;
-              id(wake_clock).execute();
+              id(open_page).execute("Clock");
             }
           }
           //Timer finished
@@ -291,13 +281,8 @@ lvgl:
       scrollbar_mode: "OFF"
       on_load:
         - lambda: |-
-            int screen_width = lv_obj_get_width(lv_scr_act());
-            lv_obj_set_style_text_font(
-              id(lbl_clock),
-              screen_width >= 400 ? id(font_clock) : id(font_l),
-              0
-            );
-        - lambda: 'id(active_page).publish_state("Clock");'
+            ESP_LOGI("clock", "load");
+            // id(active_page).publish_state("Clock");
       widgets:
         - arc:
             id: arc_seconds

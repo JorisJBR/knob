@@ -52,7 +52,7 @@ text_sensor:
           if (x == "on") id(light_on) = true;
           else if (x == "off") id(light_on) = false;
           if(!id(sleep_active)) {
-            id(open_light).execute();
+            id(open_page).execute("Light");
           }
       - script.execute: refresh_light_arc
       - if:
@@ -77,7 +77,7 @@ text_sensor:
           if (pct == id(light_brightness)) return;
           id(light_brightness) = pct;
           if(!id(sleep_active)) {
-            id(open_light).execute();
+            id(open_page).execute("Light");
           }
       - script.execute: refresh_light_arc
 
@@ -91,10 +91,8 @@ text_sensor:
 script:
   - id: open_light
     then:
-      - lvgl.resume:
-      - lvgl.page.show:
-          id: page_light
-          animation: MOVE_LEFT
+      - lambda: 'ESP_LOGI("light", "open");'
+      - lvgl.page.show: page_light
 
   - id: refresh_light_state
     mode: restart
@@ -108,10 +106,6 @@ script:
                 action: homeassistant.update_entity
                 data:
                   entity_id: ${light_entity}
-
-  - id: close_light
-    then:
-      - script.execute: open_menu
 
   - id: toggle_light_onoff
     then:
@@ -206,8 +200,10 @@ lvgl:
       bg_opa: COVER
       scrollbar_mode: "OFF"
       on_load:
-        - lambda: 'id(active_page).publish_state("Light");'
-        - lambda: lv_obj_remove_flag(lv_scr_act(), LV_OBJ_FLAG_SCROLLABLE);
+        - lambda: |-
+            ESP_LOGI("light", "load");
+            // id(active_page).publish_state("Light");
+            // lv_obj_remove_flag(lv_scr_act(), LV_OBJ_FLAG_SCROLLABLE);
         - script.execute: refresh_light_arc
       widgets:
         - obj:

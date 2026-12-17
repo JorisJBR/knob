@@ -45,7 +45,7 @@ text_sensor:
           if (title == "unknown") title.clear();
           lv_label_set_text(id(lbl_music_title), title.c_str());
           if(!id(sleep_active)) {
-            id(open_music).execute();
+            id(open_page).execute("Music");
           }
 
   - platform: homeassistant
@@ -67,14 +67,18 @@ text_sensor:
     attribute: source_list
     on_value:
       - lambda: |-
-          id(music_sources).clear();
-          if (x.empty() || x == "unknown" || x == "[]") return;
+          if (x.empty() || x == "unknown") return;
+          if (x == "[]") {
+            id(music_sources).clear();
+            return;
+          }
+          std::vector<std::string> parsed_sources;
           std::string item;
           char quote = 0;
           bool escaped = false;
           auto append_item = [&]() {
             if (item.empty()) return;
-            id(music_sources).push_back(item);
+            parsed_sources.push_back(item);
             item.clear();
           };
           for (char c : x) {
@@ -95,6 +99,8 @@ text_sensor:
             }
           }
           append_item();
+          if (parsed_sources.empty()) return;
+          id(music_sources) = std::move(parsed_sources);
           if (!id(music_source_selecting) || id(music_source_index) < 0) {
             for (size_t index = 0; index < id(music_sources).size(); index++) {
               if (id(music_sources)[index] == id(media_player_source).state) {
@@ -123,7 +129,7 @@ text_sensor:
             lv_label_set_text(id(lbl_music_title), x == "unknown" ? "" : x.c_str());
           }
           if(!id(sleep_active)) {
-            id(open_music).execute();
+            id(open_page).execute("Music");
           }
       - script.execute: refresh_music_source_overlay
 
@@ -135,12 +141,8 @@ text_sensor:
           ESP_LOGD("Media Player", "Read media player status: %s", x.c_str());
           if (x == "idle" || x == "paused" || x == "unavailable" || x == "off" || x == "unknown") {
             id(music_playing) = false;
-            lv_label_set_text(id(play_label), "${icon_play}");
-            lv_obj_clear_flag(id(play_btn), LV_OBJ_FLAG_HIDDEN);
           } else if (x == "playing" || x == "buffering") {
             id(music_playing) = true;
-            lv_label_set_text(id(play_label), "${icon_play}");
-            lv_obj_add_flag(id(play_btn), LV_OBJ_FLAG_HIDDEN);
           }
           float pos_s = id(ha_media_position).state;
           float dur_s = id(ha_media_duration).state;
@@ -152,7 +154,7 @@ text_sensor:
             id(local_progress_sync_ms) = millis();
           }
           if(!id(sleep_active)) {
-            id(open_music).execute();
+            id(open_page).execute("Music");
           }
       - script.execute: refresh_music_progress
 
@@ -170,7 +172,7 @@ sensor:
           if (v > 100) v = 100;
           id(music_volume) = v;
           if(!id(sleep_active)) {
-            id(open_music).execute();
+            id(open_page).execute("Music");
           }
       - script.execute: refresh_music_volume
 
@@ -254,16 +256,8 @@ globals:
 script:
   - id: open_music
     then:
-      - lvgl.resume:
-      - lvgl.page.show:
-          id: page_music
-          animation: MOVE_LEFT
-
-  - id: close_music
-    then:
-      - lvgl.page.show:
-          id: page_clock
-          animation: MOVE_RIGHT
+      - lambda: 'ESP_LOGI("media", "open");'
+      - lvgl.page.show: page_music
 
   - id: play_next
     then:
@@ -293,13 +287,7 @@ script:
           int count = id(music_sources).size();
           int index = id(music_source_index);
           if (index < 0 || index >= count) {
-            lv_label_set_text(id(lbl_music_source_selected), "SOURCE UNKNOWN");
-            char counter[16];
-            snprintf(counter, sizeof(counter), "? / %d", count);
-            lv_label_set_text(id(lbl_music_source_counter), counter);
-            lv_obj_add_flag(id(row_music_source_previous), LV_OBJ_FLAG_HIDDEN);
-            lv_obj_add_flag(id(row_music_source_next), LV_OBJ_FLAG_HIDDEN);
-            return;
+            index = 0;
           }
           id(music_source_index) = index;
           int previous = (index + count - 1) % count;
@@ -330,7 +318,7 @@ script:
                 id: music_source_selecting
                 value: 'true'
             - lambda: |-
-                id(music_source_index) = -1;
+                id(music_source_index) = id(music_sources).empty() ? -1 : 0;
                 for (size_t index = 0; index < id(music_sources).size(); index++) {
                   if (id(music_sources)[index] == id(media_player_source).state) {
                     id(music_source_index) = index;
@@ -379,9 +367,6 @@ script:
           if (will_play && id(local_progress_sync_ms) == 0) {
             id(local_progress_sync_ms) = millis();
           }
-          lv_label_set_text(id(play_label), "${icon_play}");
-          if (will_play) lv_obj_add_flag(id(play_btn), LV_OBJ_FLAG_HIDDEN);
-          else lv_obj_clear_flag(id(play_btn), LV_OBJ_FLAG_HIDDEN);
       - if:
           condition:
             lambda: |-
@@ -468,11 +453,9 @@ lvgl:
       bg_opa: COVER
       scrollbar_mode: "OFF"
       on_load:
-        - lambda: 'id(active_page).publish_state("Music");'
         - lambda: |-
-            int screen_width = lv_obj_get_width(lv_scr_act());
-            lv_obj_set_style_text_font(id(lbl_music_title),
-              screen_width >= 400 ? id(font_music_title) : id(font_l), 0);
+            ESP_LOGI("media", "load");
+            // id(active_page).publish_state("Music");
         - homeassistant.action:
             action: homeassistant.update_entity
             data:
@@ -589,32 +572,6 @@ lvgl:
                               id(local_duration_ms) * lv_slider_get_value(id(music_track_slider)) / 100000.0f);
                             return std::string(position);
 
-              - button:
-                  id: play_btn
-                  align: CENTER
-                  x: 0
-                  y: 32%
-                  width: 14%
-                  height: 10%
-                  radius: 5%
-                  bg_color: col_music_play_btn
-                  bg_opa: COVER
-                  shadow_opa: TRANSP
-                  border_width: 0
-                  scrollbar_mode: "OFF"
-                  on_press:
-                    - script.execute: play_toggle
-                  on_boot:
-                    - lambda: |-
-                        lv_group_remove_obj(id(play_btn));
-                  widgets:
-                    - label:
-                        id: play_label
-                        text_font: montserrat_48
-                        text: ${icon_play}
-                        text_color: 0xFFFFFF
-                        align: CENTER
-
               - obj:
                   id: music_source_overlay
                   align: CENTER
@@ -721,9 +678,6 @@ interval:
           bool use_local_state = (int32_t)(id(music_state_override_until_ms) - now_ms) > 0;
           bool playing = use_local_state ? id(music_playing) : server_playing;
           id(music_playing) = playing;
-          lv_label_set_text(id(play_label), "${icon_play}");
-          if (playing) lv_obj_add_flag(id(play_btn), LV_OBJ_FLAG_HIDDEN);
-          else lv_obj_clear_flag(id(play_btn), LV_OBJ_FLAG_HIDDEN);
 
           // Read HA media_player attributes
           float spin_pos_s = id(ha_media_position).state;

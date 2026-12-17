@@ -47,14 +47,8 @@ image:
 script:
   - id: open_camera
     then:
-      - lvgl.resume:
-      - lvgl.page.show:
-          id: page_camera
-          animation: MOVE_LEFT
-
-  - id: close_camera
-    then:
-      - script.execute: open_menu
+      - lambda: 'ESP_LOGI("camera", "open");'
+      - lvgl.page.show: page_camera
 
   - id: refresh_camera
     then:
@@ -77,8 +71,11 @@ lvgl:
       bg_opa: COVER
       scrollbar_mode: "OFF"
       on_load:
-        - lambda: 'id(active_page).publish_state("Camera");'
+        - lambda: |-
+            ESP_LOGI("camera", "load");
+            // id(active_page).publish_state("Camera");
         - script.execute: refresh_camera
+        # - lvgl.resume:
       widgets:
         - obj:
             align: CENTER

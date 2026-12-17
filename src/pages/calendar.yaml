@@ -101,6 +101,13 @@ interval:
             - script.execute: check_calendar_reminders
 
 script:
+  - id: open_calendar
+    then:
+      - lambda: 'ESP_LOGI("calendar", "open");'
+      - globals.set: {id: calendar_selected, value: '0'}
+      - lvgl.page.show: page_calendar
+      - script.execute: fetch_calendar_events
+
   - id: check_calendar_reminders
     then:
       - script.execute: check_sleep
@@ -164,7 +171,9 @@ script:
                 condition:
                   lambda: 'return !id(sleep_active);'
                 then:
-                  - script.execute: open_calendar
+                  - script.execute: 
+                      id: open_page
+                      page: "Calendar"
             - globals.set: {id: calendar_should_open, value: 'false'}
 
   - id: prefetch_calendar_events
@@ -176,15 +185,6 @@ script:
             lambda: 'return id(ha_connected);'
           then:
             - script.execute: fetch_calendar_events
-
-  - id: open_calendar
-    then:
-      - globals.set: {id: calendar_selected, value: '0'}
-      - lvgl.resume:
-      - lvgl.page.show:
-          id: page_calendar
-          animation: MOVE_LEFT
-      - script.execute: fetch_calendar_events
 
   - id: fetch_calendar_events
     mode: restart
@@ -469,9 +469,12 @@ lvgl:
       bg_opa: COVER
       scrollbar_mode: "OFF"
       on_load:
-        - lambda: 'id(active_page).publish_state("Calendar");'
-        - lambda: lv_obj_remove_flag(lv_scr_act(), LV_OBJ_FLAG_SCROLLABLE);
+        - lambda: |-
+            ESP_LOGI("calendar", "load");
+            // id(active_page).publish_state("Calendar");
+            // lv_obj_remove_flag(lv_scr_act(), LV_OBJ_FLAG_SCROLLABLE);
         - script.execute: refresh_calendar
+        - lvgl.resume:
       widgets:
         - obj:
             align: CENTER

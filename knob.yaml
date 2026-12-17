@@ -3,8 +3,8 @@ packages:
   load_page:   !include src/pages/load.yaml
   clock_page:  !include src/pages/clock.yaml
   light_page:  !include src/pages/light.yaml
-  air_page:    !include src/pages/air.yaml
-  music_page:  !include src/pages/music.yaml
+  climate_page: !include src/pages/climate.yaml
+  music_page:  !include src/pages/media.yaml
   todo_page:   !include src/pages/todo.yaml
   calendar_page: !include src/pages/calendar.yaml
   menu_page:   !include src/pages/menu.yaml
@@ -103,6 +103,7 @@ lvgl:
   encoders:
     - sensor: encoder
       enter_button: front_button
+  resume_on_input: true
   buffer_size: 100%
   color_depth: 16
   bg_color: col_bg
@@ -128,16 +129,19 @@ lvgl:
               lambda: 'return id(sleep_active);'
             then:
               - lvgl.pause:
-
   on_pause:
     then:
-        - light.turn_off: display_backlight
+      - light.turn_off: display_backlight
   on_resume: 
     then:
       - light.turn_on:
           id: display_backlight
           brightness: 100%
-      - script.execute: wake_clock
+      - if:
+          condition:
+            lambda: 'return !id(in_notification) && !id(in_menu);'
+          then:
+            - script.execute: open_active_page
 
 time:
   - platform: homeassistant
@@ -184,18 +188,7 @@ select:
       - Energy
       - Calendar
     set_action:
-      - lvgl.resume:
-      - lambda: |-
-          if (x == "Clock") id(open_clock).execute();
-          else if (x == "Light") id(open_light).execute();
-          else if (x == "Climate") id(open_air).execute();
-          else if (x == "Music") id(open_music).execute();
-          else if (x == "To-do") id(open_todo).execute();
-          else if (x == "Weather") id(open_forecast).execute();
-          else if (x == "Alarm") id(open_alarm).execute();
-          else if (x == "Camera") id(open_camera).execute();
-          else if (x == "Energy") id(open_energy).execute();
-          else if (x == "Calendar") id(open_calendar).execute();
+      - lambda: 'id(open_page).execute(x);'
 
   - platform: template
     name: "Sleep Start Time"
