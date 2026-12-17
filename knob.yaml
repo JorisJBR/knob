@@ -1,5 +1,6 @@
 packages:
   device: !include src/hardware/crowpanel_rotary_2_1.yaml
+  diagnostics: !include src/hardware/diagnostics.yaml
   load_page:   !include src/pages/load.yaml
   clock_page:  !include src/pages/clock.yaml
   light_page:  !include src/pages/light.yaml

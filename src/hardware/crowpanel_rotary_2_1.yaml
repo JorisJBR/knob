@@ -190,7 +190,8 @@ touchscreen:
 light:
   - platform: monochromatic
     name: Backlight
-    internal: true
+    # internal: true
+    entity_category: "diagnostic"
     output: backlight_output
     id: display_backlight
     default_transition_length: 0s
