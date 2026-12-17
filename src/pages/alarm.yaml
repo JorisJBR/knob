@@ -59,6 +59,9 @@ globals:
   - id: alarm_blink
     type: bool
     initial_value: 'true'
+  - id: alarm_delay
+    type: int
+    initial_value: '0'
 
 text_sensor:
   - platform: homeassistant
@@ -69,11 +72,21 @@ text_sensor:
           - lambda: |-
               if (x != "unknown" && x != "unavailable" && !x.empty()) {
                 id(alarm_state) = x;
-                if(!id(sleep_active) && x == "triggered") {
+                if(!id(sleep_active)) {
                   id(open_page).execute("Alarm");
                 }
                 id(refresh_alarm_state).execute();
               }
+
+  - platform: homeassistant
+    id: ha_alarm_delay
+    entity_id: ${alarm_entity}
+    attribute: delay
+    on_value:
+      - lambda: |-
+          id(alarm_delay) = (!x.empty() && x != "None" && x != "unknown") ? std::stoi(x) : 0;
+          lv_arc_set_range(id(arc_delay), 0, id(alarm_delay));
+          lv_arc_set_value(id(arc_delay), id(alarm_delay));
 
   - platform: homeassistant
     id: ha_alarm_code_format
@@ -106,8 +119,14 @@ text_sensor:
       - script.execute: refresh_alarm_selection
 
 interval:
-  - interval: 500ms
+  - interval: 1s
     then:
+      - if:
+          condition:
+            lambda: 'return id(alarm_delay) > 0;'
+          then:
+            - lambda: |-
+                lv_arc_set_value(id(arc_delay), id(alarm_delay)--);
       - if: 
           condition: 
             - lambda: 'return id(alarm_state) == "triggered" || id(alarm_state) == "pending" || id(alarm_state) == "arming";'
@@ -187,6 +206,9 @@ script:
           lv_label_set_text(id(lbl_alarm_state_icon), icon);
           lv_label_set_text(id(lbl_alarm_state), setting);
           lv_obj_set_style_text_color(id(lbl_alarm_state_icon), lv_color_hex(color), LV_PART_MAIN);
+          lv_obj_set_style_text_opa(id(lbl_alarm_state_icon), LV_OPA_COVER, LV_PART_MAIN);
+          lv_obj_set_style_text_opa(id(lbl_alarm_state), LV_OPA_COVER, LV_PART_MAIN);
+
           if (id(in_menu)) id(refresh_menu).execute();
 
   - id: refresh_alarm_selection
@@ -325,7 +347,6 @@ script:
                   - globals.set:
                       id: alarm_pin_entry
                       value: 'true'
-                  # - script.execute: refresh_alarm_state
                   - script.execute: refresh_alarm_selection
                   - script.execute: refresh_alarm_pin
                 else:
@@ -406,14 +427,10 @@ lvgl:
       bg_color: col_alarm_bg
       bg_opa: COVER
       scrollbar_mode: "OFF"
-      on_load:          
-        - lambda: |-
-            ESP_LOGI("alarm", "load");
-            // id(active_page).publish_state("Alarm");
       widgets:
         - label:
             align: TOP_MID
-            y: 3%
+            y: 0%
             text: "ALARM"
             text_font: font_l
             text_color: col_alarm_text
@@ -442,6 +459,33 @@ lvgl:
             text: ""
             text_font: font_alarm_button
             text_color: col_alarm_green
+
+        - arc:
+            id: arc_delay
+            align: CENTER
+            width: 96%
+            height: 96%
+            rotation: 270
+            start_angle: 0
+            end_angle: 360
+            min_value: 0
+            max_value: 60
+            value: 0
+            arc_color: 0x000000
+            arc_opa: TRANSP
+            arc_width: 2
+            adjustable: false
+            clickable: false
+            indicator:
+              arc_color: 0xE65353
+              arc_opa: COVER
+              arc_width: 2
+              arc_rounded: true
+            knob:
+              bg_opa: TRANSP
+              border_width: 0
+              width: 0
+              height: 0
 
         - label:
             id: lbl_alarm_pin

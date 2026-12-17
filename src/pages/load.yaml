@@ -187,7 +187,7 @@ script:
                   id(open_active_page).execute();
                 } else if (id(in_menu)) {
                   id(menu_confirm).execute();
-                } else if (page == "Alarm" && !id(alarm_pin_entry)) {
+                } else if (page == "Alarm") {
                   id(alarm_confirm_selection).execute();
                 } else if (page == "Light") {
                   id(toggle_light_onoff).execute();
@@ -302,6 +302,13 @@ script:
           }
           id(sleep_active) = nobody_home || in_sleep_window;
 
+  - id: open_page
+    parameters:
+      page: string
+    then:
+      - lambda: 'id(active_page).publish_state(page);'
+      - lvgl.resume:
+
   - id: open_active_page
     then:
       - lambda: |-
@@ -317,13 +324,6 @@ script:
           else if (page == "Energy")  id(open_energy).execute();
           else if (page == "Calendar") id(open_calendar).execute();
           else                         id(open_clock).execute();
-
-  - id: open_page
-    parameters:
-      page: string
-    then:
-      - lambda: 'id(active_page).publish_state(page);'
-      - lvgl.resume:
 
 lvgl:
   top_layer:

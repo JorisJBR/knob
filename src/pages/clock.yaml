@@ -17,7 +17,6 @@ font:
     bpp: 4
     glyphs: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,_:-%°/"
 
-
 color:
   - id: col_ring_progress
     hex: "5ECAD3"    # muted cyan progress

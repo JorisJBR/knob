@@ -101,8 +101,8 @@ lvgl:
   touchscreens:
     - touch
   encoders:
-  - sensor: encoder
-    enter_button: front_button
+    - sensor: encoder
+      enter_button: front_button
   resume_on_input: true
   buffer_size: 100%
   color_depth: 16
