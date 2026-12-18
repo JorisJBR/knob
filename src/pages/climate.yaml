@@ -348,6 +348,7 @@ lvgl:
       on_load:
         - lambda: |-
             ESP_LOGI("climate", "load");
+            id(active_page).publish_state("Climate");
         - script.execute: refresh_climate
       widgets:
         - obj:

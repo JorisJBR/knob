@@ -178,13 +178,7 @@ touchscreen:
     update_interval: 25ms
     address: 0x15
     on_touch:
-      - lambda: |-
-          if (id(swipe_start_x) < 0) {
-              id(swipe_start_x) = touch.x;
-              id(swipe_start_y) = touch.y;
-          }
-          id(swipe_cur_x) = touch.x;
-          id(swipe_cur_y) = touch.y;
+      - lvgl.resume:
 
 # Backlight toggle
 light:

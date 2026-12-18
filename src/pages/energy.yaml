@@ -110,7 +110,7 @@ lvgl:
       on_load:
         - lambda: |-
             ESP_LOGI("energy", "load");
-            // id(active_page).publish_state("Energy");
+            id(active_page).publish_state("Energy");
         - script.execute: refresh_energy_display
       widgets:
         - label:

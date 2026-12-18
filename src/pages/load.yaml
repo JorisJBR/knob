@@ -146,6 +146,7 @@ script:
 
   - id: double_click
     then:
+      - lvgl.resume:
       - if:
           condition:
             lambda: 'return !id(button_debounce);'
@@ -153,7 +154,7 @@ script:
             - globals.set: {id: button_debounce, value: 'true'}
             - lambda: |-
                 if (id(in_menu) || id(in_notification)) {
-                  id(open_active_page).execute();
+                  id(open_last_page).execute();
                 } else {
                   id(open_menu).execute();
                 }
@@ -162,6 +163,7 @@ script:
   
   - id: long_press
     then:
+      - lvgl.resume:
       - if:
           condition:
             lambda: 'return !id(button_debounce);'
@@ -169,13 +171,14 @@ script:
             - globals.set: {id: button_debounce, value: 'true'}
             - lambda: |-
                 if (id(in_menu) || id(in_notification)) {
-                  id(open_active_page).execute();
+                  id(open_last_page).execute();
                 }
             - delay: 250ms
             - globals.set: {id: button_debounce, value: 'false'}
   
   - id: single_click
     then:
+      - lvgl.resume:
       - if:
           condition:
             lambda: 'return !id(button_debounce);'
@@ -184,7 +187,7 @@ script:
             - lambda: |-
                 const std::string page = id(active_page).current_option().str();
                 if (id(in_notification)) {
-                  id(open_active_page).execute();
+                  id(open_last_page).execute();
                 } else if (id(in_menu)) {
                   id(menu_confirm).execute();
                 } else if (page == "Alarm") {
@@ -208,6 +211,7 @@ script:
 
   - id: rotate_anticlockwise
     then:
+      - lvgl.resume:
       - if:
           condition:
             lambda: 'return !id(in_notification);'
@@ -244,6 +248,7 @@ script:
 
   - id: rotate_clockwise
     then:
+      - lvgl.resume:
       - if:
           condition:
             lambda: 'return !id(in_notification);'
@@ -306,14 +311,10 @@ script:
     parameters:
       page: string
     then:
-      - lambda: 'id(active_page).publish_state(page);'
-      - lvgl.resume:
-
-  - id: open_active_page
-    then:
       - lambda: |-
-          const std::string page = id(active_page).current_option().str();
-          ESP_LOGI("load", "opening active page %s", page.c_str());
+          id(last_page) = id(active_page).current_option().str();
+          // id(active_page).publish_state(page);
+          ESP_LOGI("load", "opening page %s", page.c_str());
           if      (page == "To-do")   id(open_todo).execute();
           else if (page == "Light")   id(open_light).execute();
           else if (page == "Climate") id(open_climate).execute();
@@ -324,6 +325,13 @@ script:
           else if (page == "Energy")  id(open_energy).execute();
           else if (page == "Calendar") id(open_calendar).execute();
           else                         id(open_clock).execute();
+      - lvgl.resume:
+
+  - id: open_last_page
+    then:
+      - script.execute: 
+          id: open_page
+          page: !lambda 'return id(last_page);'
 
 lvgl:
   top_layer:

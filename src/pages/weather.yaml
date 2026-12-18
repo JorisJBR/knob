@@ -518,7 +518,7 @@ lvgl:
       on_load:
         - lambda: |-
             ESP_LOGI("weather", "load");
-            // id(active_page).publish_state("Weather");
+            id(active_page).publish_state("Weather");
         - lvgl.label.update:
             id: lbl_weather
             text: "Loading..."

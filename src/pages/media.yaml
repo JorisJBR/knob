@@ -455,7 +455,7 @@ lvgl:
       on_load:
         - lambda: |-
             ESP_LOGI("media", "load");
-            // id(active_page).publish_state("Music");
+            id(active_page).publish_state("Music");
         - homeassistant.action:
             action: homeassistant.update_entity
             data:

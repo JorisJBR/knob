@@ -427,6 +427,10 @@ lvgl:
       bg_color: col_alarm_bg
       bg_opa: COVER
       scrollbar_mode: "OFF"
+      on_load:
+        - lambda: |-
+            ESP_LOGI("alarm", "load");
+            id(active_page).publish_state("Alarm");
       widgets:
         - label:
             align: TOP_MID

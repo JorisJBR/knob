@@ -471,10 +471,8 @@ lvgl:
       on_load:
         - lambda: |-
             ESP_LOGI("calendar", "load");
-            // id(active_page).publish_state("Calendar");
-            // lv_obj_remove_flag(lv_scr_act(), LV_OBJ_FLAG_SCROLLABLE);
+            id(active_page).publish_state("Calendar");
         - script.execute: refresh_calendar
-        - lvgl.resume:
       widgets:
         - obj:
             align: CENTER

@@ -50,7 +50,7 @@ logger:
   level: INFO
 
 debug:
-  update_interval: 30s
+  update_interval: 60s
 
 api:
   encryption:
@@ -82,18 +82,12 @@ wifi:
     password: !secret ap_password
 
 globals:
-  - id: swipe_start_x
-    type: int
-    initial_value: '-1'
-  - id: swipe_cur_x
-    type: int
-    initial_value: '0'
-  - id: swipe_start_y
-    type: int
-    initial_value: '0'
-  - id: swipe_cur_y
-    type: int
-    initial_value: '0'
+  - id: idle
+    type: bool
+    initial_value: 'false'
+  - id: last_page
+    type: std::string
+    initial_value: '"Clock"'
 
 captive_portal:
 
@@ -121,6 +115,9 @@ lvgl:
             brightness: 50%
     - timeout: 60s
       then:
+        - lambda: |-
+            id(idle) = true;
+            id(last_page) = id(active_page).current_option().str();
         - script.execute: dim_clock
     - timeout: 300s
       then:
@@ -136,14 +133,15 @@ lvgl:
       - light.turn_off: display_backlight
   on_resume: 
     then:
+      - if:
+          condition:
+            lambda: 'return id(idle);'
+          then:
+            - globals.set: { id: idle, value: "false" }
+            - script.execute: open_last_page
       - light.turn_on:
           id: display_backlight
           brightness: 100%
-      - if:
-          condition:
-            lambda: 'return !id(in_notification) && !id(in_menu);'
-          then:
-            - script.execute: open_active_page
 
 time:
   - platform: homeassistant

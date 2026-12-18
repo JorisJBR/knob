@@ -529,8 +529,7 @@ lvgl:
       on_load:
         - lambda: |-
             ESP_LOGI("todo", "load");
-            // id(active_page).publish_state("To-do");
-            // lv_obj_remove_flag(lv_scr_act(), LV_OBJ_FLAG_SCROLLABLE);
+            id(active_page).publish_state("To-do");
         - script.execute: refresh_todo
       widgets:
         - obj:

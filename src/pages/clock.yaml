@@ -80,7 +80,7 @@ script:
             id(timer_total) = 0;
           }
           lv_obj_add_flag(id(arc_seconds), LV_OBJ_FLAG_HIDDEN);
-          lv_obj_add_flag(id(lbl_clock_date), LV_OBJ_FLAG_HIDDEN);
+          lv_obj_add_flag(id(lbl_clock_date), LV_OBJ_FLAG_HIDDEN);          
       - lvgl.page.show: page_clock
       - script.execute: update_clock
 
@@ -282,7 +282,7 @@ lvgl:
       on_load:
         - lambda: |-
             ESP_LOGI("clock", "load");
-            // id(active_page).publish_state("Clock");
+            id(active_page).publish_state("Clock");
       widgets:
         - arc:
             id: arc_seconds

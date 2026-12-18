@@ -202,8 +202,7 @@ lvgl:
       on_load:
         - lambda: |-
             ESP_LOGI("light", "load");
-            // id(active_page).publish_state("Light");
-            // lv_obj_remove_flag(lv_scr_act(), LV_OBJ_FLAG_SCROLLABLE);
+            id(active_page).publish_state("Light");
         - script.execute: refresh_light_arc
       widgets:
         - obj:
